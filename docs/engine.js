@@ -62,7 +62,7 @@ if(live&&Array.isArray(live.stocks)){
    if(yh.tgt||!x.researched){x.tgt=yh.tgt;x.na=yh.na;x.an=yh.an;x.tgtSrc='Yahoo'}
    if(yh.dps!==null||!x.researched)x.dps=yh.dps}
   if(pos(r.lo)&&pos(r.hi)&&r.hi>=r.lo){x.lo=Math.min(r.lo,r.p);x.hi=Math.max(r.hi,r.p);x.rangeSrc='Yahoo'}
-  if(ok(r.mc))x.mc=fmtMc(r.mc,x.cur);
+  if(ok(r.mc)){x.mc=fmtMc(r.mc,x.cur);x.mcNum=r.mc}
   x.hl=Array.isArray(r.hl)?r.hl.filter(h=>h&&h.h&&/^https?:/.test(h.u||'')):[];
   if(Array.isArray(r.hist)&&r.hist.length>=2)H[r.t]=r.hist.map(v=>ok(v)?v:null);
   if(!x.mc)x.mc='n/a'}
@@ -73,7 +73,7 @@ if(live&&Array.isArray(live.stocks)){
    S.push({t:r.t,y:r.y,n:r.n||r.t,m,sec:r.sec||'Other',cur:m==='MY'?'MYR':'USD',ex:m==='MY'?'Bursa':(r.ex||''),tv:m==='US'&&r.ex?r.ex+':'+r.y.replace('-','.'):null,
     cat:[],rk:[],researched:false,uni:true,live:true,s2:false,p:r.p,ch:num(r.ch),d:r.d,asOf,intraday:asOf<closeTs(r.d,m),stale:!!r.stale,
     fd:null,pRef:r.p,pe:posn(r.pe),fpe:posn(r.fpe),tgt:null,na:null,an:r.an||null,dps:ok(r.dps)?r.dps:null,
-    lo:pos(r.lo)?Math.min(r.lo,r.p):null,hi:pos(r.hi)?Math.max(r.hi,r.p):null,mc:fmtMc(r.mc,m==='MY'?'MYR':'USD'),
+    lo:pos(r.lo)?Math.min(r.lo,r.p):null,hi:pos(r.hi)?Math.max(r.hi,r.p):null,mc:fmtMc(r.mc,m==='MY'?'MYR':'USD'),mcNum:ok(r.mc)?r.mc:null,
     ps:'Yahoo Finance market screener (auto-update)',pu:yURL(r.y),fu:yURL(r.y),valSrc:'Yahoo',rangeSrc:'Yahoo',tgtSrc:'Yahoo'})}}
  const I=live.idx||{};
  IDX.forEach(i=>{const v=I[i.k];if(!v||!ok(v.v))return;i.live=true;i.stale=!!v.stale;i.dRaw=v.d;

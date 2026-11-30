@@ -32,8 +32,13 @@ const labelCell=e=>`<span class="cls c-${e.cc}">${esc(e.cls)}</span>${e.sig?'<br
 /* ================= HEADER ================= */
 function header(){
  $('headline').textContent=E.headline;
- const up=S.filter(x=>x.live&&ok(x.ch)&&!ALL[x.t].bad&&ALL[x.t].age.missed===0).sort((a,b)=>Math.abs(b.ch)-Math.abs(a.ch)).slice(0,3);
- $('subhead').innerHTML=up.length?`Biggest moves among tracked stocks: ${up.map(x=>`<a href="#stock-${esc(x.t.toLowerCase())}">${esc(x.t)}</a> <span class="${sgn(x.ch)}">${chg(x.ch)}</span>`).join(' · ')}`:'';
+ // larger companies only (Bursa RM500m+, US $2bn+), so penny-stock jumps don't crowd out moves that matter
+ const big=x=>ok(x.mcNum)&&x.mcNum>=(x.m==='MY'?5e8:2e9);
+ const fresh=x=>!ALL[x.t].bad&&(ALL[x.t].age.kind==='close'||ALL[x.t].age.kind==='intraday');
+ const pick=m=>S.filter(x=>x.m===m&&x.live&&ok(x.ch)&&big(x)&&fresh(x)).sort((a,b)=>Math.abs(b.ch)-Math.abs(a.ch)).slice(0,3);
+ const mv=L=>L.map(x=>`<a href="#stock-${esc(x.t.toLowerCase())}">${esc(x.t)}</a> <span class="${sgn(x.ch)}">${chg(x.ch)}</span>`).join(' · ');
+ const pm=pick('MY'),pu=pick('US');
+ $('subhead').innerHTML=(pm.length?`<b>Bursa biggest moves</b> (companies worth RM500m+): ${mv(pm)}`:'')+(pm.length&&pu.length?'<br>':'')+(pu.length?`<b>US biggest moves</b> ($2bn+): ${mv(pu)}`:'');
  const mk=m=>{const t=LIVE&&LIVE.mkUpdated&&LIVE.mkUpdated[m];return t?`${m==='MY'?'Bursa':'US'} ${esc(whenMYT(t))}${E.marketOpen(m)?' · <b class="up">market open</b>':''}`:`${m==='MY'?'Bursa':'US'}: research snapshot`};
  $('asof').innerHTML=`<span><b>Prices updated</b> ${mk('MY')} · ${mk('US')}</span><span>${nUS} US + ${nMY} Bursa stocks scored</span>${LIVE&&LIVE.lastAttempt?`<span>Last update attempt ${esc(hhmm(LIVE.lastAttempt))}</span>`:''}`;
  const st=E.status(),ban=$('ageBanner');
