@@ -121,6 +121,32 @@ def info(sym: str) -> dict:
     return {}
 
 
+def headlines(sym, now):
+    """Latest Yahoo Finance headlines for one stock (shown on the page, not scored)."""
+    try:
+        items = yf.Ticker(sym).get_news(count=6)
+    except Exception as e:
+        print(f"  news {sym} failed: {e}", file=sys.stderr)
+        return None
+    out = []
+    for it in items or []:
+        c = it.get("content") or it
+        title = (c.get("title") or "").strip()
+        url = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url") or c.get("link") or "")
+        when = c.get("pubDate") or c.get("displayTime")
+        if not when and c.get("providerPublishTime"):
+            when = datetime.fromtimestamp(int(c["providerPublishTime"]), timezone.utc).isoformat()
+        try:
+            ts = datetime.fromisoformat(str(when).replace("Z", "+00:00"))
+        except Exception:
+            continue
+        if not title or not url.startswith("http") or now - ts > timedelta(days=10):
+            continue
+        out.append({"h": title[:200], "p": ((c.get("provider") or {}).get("displayName") or c.get("publisher") or "")[:60],
+                    "u": url, "ts": ts.astimezone(timezone.utc).isoformat(timespec="minutes").replace("+00:00", "Z")})
+    return out[:5]
+
+
 def stock(page_t, ysym, tv, m, sec, kw, now):
     inf = info(ysym)
     name = inf.get("longName") or inf.get("shortName") or ""
@@ -270,6 +296,11 @@ def main() -> int:
         attempted[m] += 1
         r = stock(page_t, ysym, tv, m, sec, kw, now)
         if r:
+            hl = headlines(ysym, now)
+            if hl is None and page_t in prev_stocks:
+                hl = prev_stocks[page_t].get("hl")
+            if hl:
+                r["hl"] = hl
             fresh_count[m] += 1
             out_stocks.append(r)
         else:

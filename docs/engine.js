@@ -63,6 +63,7 @@ if(live&&Array.isArray(live.stocks)){
    if(yh.dps!==null||!x.researched)x.dps=yh.dps}
   if(pos(r.lo)&&pos(r.hi)&&r.hi>=r.lo){x.lo=Math.min(r.lo,r.p);x.hi=Math.max(r.hi,r.p);x.rangeSrc='Yahoo'}
   if(ok(r.mc))x.mc=fmtMc(r.mc,x.cur);
+  x.hl=Array.isArray(r.hl)?r.hl.filter(h=>h&&h.h&&/^https?:/.test(h.u||'')):[];
   if(Array.isArray(r.hist)&&r.hist.length>=2)H[r.t]=r.hist.map(v=>ok(v)?v:null);
   if(!x.mc)x.mc='n/a'}
  // whole market (Yahoo screener): price, day change, P/E, forward P/E, dividend, 52-week range, rating — no history or target
@@ -329,7 +330,8 @@ function aiPayload(sk,question='',extra=[]){const r=v=>ok(v)?+v.toFixed(2):null;
   macro:IDX.map(i=>[i.k,i.t||i.v,i.d||i.s]),stocks:rows,
   news:N.filter(n=>evAge(n)<=30).map(n=>({d:n.d,h:n.h,s:n.s,tk:Object.keys(n.tk||{})})),openRisks:Object.entries(FLAGS).filter(([,f])=>!f.resolved).map(([t,f])=>({t,risk:f.t,since:f.d}))}}
 
-return {NOW,R,S,H,ALL,IDX,RIN,CH,N,FLAGS,STRAT,COMP,US,MY,REGX,headline,FX,BR,
+const HEADLINES=S.flatMap(x=>(x.hl||[]).map(h=>({...h,t:x.t}))).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+return {HEADLINES,NOW,R,S,H,ALL,IDX,RIN,CH,N,FLAGS,STRAT,COMP,US,MY,REGX,headline,FX,BR,
  NOTE:R.NOTE?{...R.NOTE,fresh:calDays(noon(R.NOTE.d),NOW)<=3}:null,CAL:R.CAL||[],
  evaluate,metrics,newsFor,indicators,ageInfo,status,stepSignals,track,coolOff,aiPayload,openFlag,
  closeTs,marketOpen,isTradingDay,localDay,lastClosedDay,sessions,expectedLatest,tradingDaysBetween,

@@ -168,6 +168,7 @@ function stockFile(t){
  <p class="sm mute">Contribution = event score × relevance × recency${news.some(p=>p.e.weak)?' (× 0.5 for secondary sources)':''}. Event scores are AI judgements; the sum is calculated.</p>
  ${news.length?`<div class="scroll"><table class="sm"><thead><tr><th>Event</th><th class="n">Score</th><th class="n">Relevance</th><th class="n">Recency</th><th class="n">Adds</th></tr></thead><tbody>${news.map(p=>`<tr><td>${esc(fmtD(p.e.d))} · ${esc(p.e.h)}</td><td class="n">${p.e.s>0?'+':''}${p.e.s}</td><td class="n">${p.rel}</td><td class="n">${p.dec.toFixed(2)}</td><td class="n ${sgn(p.c)}">${p.c>0?'+':''}${p.c.toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">No news events are tagged to this stock, so its news score is neutral (0).</p>'}
  </div><div>
+ ${(x.hl||[]).length?`<h3>Latest headlines <span class="mute sm">(Yahoo Finance, collected automatically, not scored)</span></h3><ul class="ev sm">${x.hl.map(h=>`<li><a href="${esc(h.u)}">${esc(h.h)}</a> <span class="mute">— ${esc(h.p)}, ${esc(whenMYT(h.ts))}</span></li>`).join('')}</ul>`:''}
  ${liveFacts.length?`<h3>Live checks</h3><ul class="ev">${liveFacts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}
  ${x.researched?`<h3 style="margin-top:12px">Catalysts <span class="mute sm">(AI research note, written ${esc(fmtD(x.rd))})</span></h3><ul class="ev">${x.cat.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
  <h3 style="margin-top:12px">Risks <span class="mute sm">(same note; figures in it are as of ${esc(fmtD(x.rd))})</span></h3><ul class="ev">${x.rk.map(c=>`<li>${esc(c)}</li>`).join('')}${G?`<li>A close below ${money(G.stop,x.cur)}.</li>`:''}</ul>`:`<h3 style="margin-top:12px">Not researched yet</h3><p class="sm">Nobody has reviewed this company’s catalysts and risks, so the label is capped at Hold and confidence is 15 points lower. The numbers come straight from Yahoo Finance.</p>`}
@@ -217,6 +218,7 @@ function trackView(){const T=E.track();
 
 /* ================= NEWS VIEW ================= */
 function newsView(){const mk=$('nMkt').value,im=$('nImp').value;
+ $('autoNews').innerHTML=E.HEADLINES.length?E.HEADLINES.filter(h=>mk==='ALL'||(S.find(x=>x.t===h.t)||{}).m===mk).slice(0,30).map(h=>`<li><a class="chip" href="#stock-${esc(h.t.toLowerCase())}">${esc(h.t)}</a> <a href="${esc(h.u)}">${esc(h.h)}</a> <span class="mute">— ${esc(h.p)}, ${esc(whenMYT(h.ts))}</span></li>`).join(''):'<li class="mute">No headlines collected yet. They arrive with the next price update.</li>';
  const L=N.filter(n=>(mk==='ALL'||n.mk.includes(mk))&&(im==='ALL'||(im==='NEG'&&n.s<0)||(im==='POS'&&n.s>0)||(im==='BIG'&&Math.abs(n.s)>=40))).sort((a,b)=>b.d.localeCompare(a.d));
  $('newsList').innerHTML=L.length?L.map(newsItem).join(''):'<p class="mute">Nothing matches these filters.</p>'}
 ['nMkt','nImp'].forEach(id=>$(id).addEventListener('change',newsView));

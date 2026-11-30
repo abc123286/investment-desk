@@ -236,6 +236,8 @@ tfoot td{border-top:2px solid var(--ink)}
 <label>Market<select id="nMkt"><option value="ALL">All</option><option value="US">US</option><option value="MY">Malaysia</option></select></label>
 <label>Impact<select id="nImp"><option value="ALL">All</option><option value="NEG">Negative only</option><option value="POS">Positive only</option><option value="BIG">Big moves (|score| ≥ 40)</option></select></label>
 </div>
+<details class="autonews" open><summary><b>Latest headlines</b> <span class="mute sm">— collected from Yahoo Finance with every price update for the ~70 core stocks. Shown for reading; they do not change scores until Claude’s news check judges them.</span></summary><ul class="ev sm" id="autoNews"></ul></details>
+<h3 style="margin-top:16px">Judged events <span class="mute sm">(scored by Claude’s news checks; these feed the News score)</span></h3>
 <div class="news" id="newsList"></div>
 </div></div></section>
 
