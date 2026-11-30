@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>US & Bursa Investment Desk</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -107,12 +108,14 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:
 .compact .sh{display:none}
 @media(max-width:640px){.compact .hm{display:none}.compact .sh{display:inline}.compact td,.compact th{padding:8px 4px}.compact .scw{min-width:0}.compact .sc .bar{display:none}.compact .sc b{width:auto}.compact .cls{white-space:normal;display:inline-block;line-height:1.2}}
 tfoot td{border-top:2px solid var(--ink)}
+.findbar{background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0}.findbar .wrap{padding-inline:16px}.find{display:flex}.find input{flex:1;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:inherit;font:inherit;font-size:15px}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s ease}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 
 <nav class="nav" aria-label="Sections">
 <a href="#command" class="brand" aria-label="Investment Desk home"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--mag)"/><path d="M7 21 L13 15 L17 18 L25 9" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="9" r="2.6" fill="#fff"/><path d="M7 25 H25" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/></svg><span class="bname">Investment<b>Desk</b><small>US · Bursa</small></span></a><a href="#command">Command centre</a><a href="#live">Live market</a><a href="#screener">Screener</a><a href="#mine">My stocks</a><a href="#news">News &amp; alerts</a><a href="#track">Signal record</a><a href="#ask">Ask AI</a><a href="#method">Method &amp; sources</a>
 </nav>
+<div class="findbar"><div class="wrap"><form id="findForm" class="find" role="search"><input id="findQ" type="search" placeholder="Find any stock (e.g. GCB, Guan Chong, 5102)" aria-label="Find a stock" autocomplete="off"></form></div></div>
 <div id="ageBanner" class="banner" hidden></div>
 
 <!-- COMMAND CENTRE -->
@@ -305,8 +308,8 @@ tfoot td{border-top:2px solid var(--ink)}
 
 <footer><div class="wrap"><b>Not financial advice.</b> This is a research aid. Labels such as "Buy Candidate", entry zones and stops are formula outputs, not recommendations or instructions to trade. Prices are delayed about 15 minutes in trading hours, otherwise the last close; each price says which. Check the latest price and the company's filings before acting. If you share this page publicly, check the Securities Commission Malaysia's rules on investment advice first.</div></footer>
 
-<script src="research.js"></script>
-<script src="engine.js"></script>
-<script src="app.js"></script>
+<script src="research.js?v=202611301033"></script>
+<script src="engine.js?v=202611301033"></script>
+<script src="app.js?v=202611301033"></script>
 </body>
 </html>
