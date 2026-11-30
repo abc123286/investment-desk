@@ -44,6 +44,8 @@ vix:{t:'VIX, the US "fear gauge"',time:true,x:['2026-10-26','2026-10-28','2026-1
 
 // news events: s = AI-judged impact; tk = {ticker: relevance 0–1}; weak = secondary source (weight halved)
 const N=[
+{id:'klci27',d:'2026-11-27',h:'KLCI rises 1.16% to 1,589.24 as buyers return to mid-cap stocks, in line with regional gains',s:10,cat:'Market',mk:['MY'],tk:{},src:[['Free Malaysia Today / Bernama','https://www.freemalaysiatoday.com/category/business/2026/11/27/bursa-tracks-regional-gains-klci-up-1-16']],imp:'A broad-based rise, not just a few heavyweights, which analysts called an encouraging sign.',dur:'Days'},
+{id:'klci30',d:'2026-11-30',h:'Bursa opens above 1,600 after a Wall Street rebound in AI and chip stocks; analysts call the tech bounce technical',s:10,cat:'Market',mk:['MY'],tk:{INARI:0.3,FRONTKN:0.3,VITROX:0.3},src:[['Free Malaysia Today / Bernama','https://www.freemalaysiatoday.com/category/business/2026/11/30/bursa-starts-higher-buoyed-by-wall-street-gains'],['The Star','https://www.thestar.com.my/business/business-news/2026/11/30/fbm-klci-bounces-ahead-of-1600-in-early-trade']],imp:'Relief for battered Malaysian tech names, but worries about returns on AI spending are unresolved, so the bounce may not last.',dur:'Days'},
 {id:'ai',d:'2026-11-20',h:'AI sell-off wipes out the Nasdaq’s 2026 gain; Nvidia falls about 14%',s:-70,cat:'Market',mk:['US','MY'],tk:{NVDA:1,AVGO:.7,META:.3,MSFT:.3,GOOGL:.3,AMZN:.3,INARI:.4,YTLPOWR:.5,GAMUDA:.3},src:[['TradingKey','https://www.tradingkey.com/analysis/stocks/us-stocks/262316111-nasdaq-falls-ai-stock-selloff-nvidia-sec-probe-tradingkey'],['Yahoo Finance','https://finance.yahoo.com/markets/stocks/articles/nasdaq-approaches-concerning-milestone-ahead-012605637.html']],imp:'Broad de-rating of AI hardware and data-centre names; the S&P 500 and Dow entered correction territory. Partly reversed on 23 Nov.',dur:'Short–medium'},
 {id:'sec',d:'2026-11-17',h:'SEC reported to be investigating Nvidia’s accounting',s:-40,cat:'Regulatory',mk:['US'],tk:{NVDA:1},src:[['TradingKey (citing WSJ, Reuters)','https://www.tradingkey.com/analysis/stocks/us-stocks/262316111-nasdaq-falls-ai-stock-selloff-nvidia-sec-probe-tradingkey']],imp:'An unresolved regulatory probe; scope not public. Flagged as an open event risk.',dur:'Medium'},
 {id:'nvceo',d:'2026-11-25',h:'Jensen Huang returns as Nvidia CEO after 11 turbulent days; S&P puts its AA rating on CreditWatch Negative',s:-25,cat:'Management',mk:['US'],tk:{NVDA:1},src:[['StockAnalysis (Reuters, WSJ)','https://stockanalysis.com/stocks/nvda/'],['CappNotes','https://cappnotes.substack.com/p/closing-look-wednesday-november-25']],imp:'Leadership uncertainty eases, but a ratings agency flags governance risk. The stock still fell 3.9%.',dur:'Short'},
@@ -126,14 +128,13 @@ const COMP={val:'Valuation',up:'Analyst upside',gr:'Growth',mom:'Momentum',dip:'
 // research date for the catalyst/risk notes of every researched stock
 S.forEach(x=>{if(!x.rd)x.rd='2026-11-26'});
 
-const NOTE={d:'2026-11-27',items:[
- 'US chip rules and the reported Nvidia shipment halt hit Malaysia’s data-centre chain (YTL Power, Gamuda, Inari) harder than the KLCI.',
- 'The US proposed extra tariffs of up to 18% on Malaysian goods on 25 Nov (25% possible); Malaysia wants the overall rate kept at 19%.',
- 'A hawkish Fed keeps the dollar firm: USD/MYR rose from about 4.04 (5 Nov) to 4.11.',
- 'Oil bounced to $94.61 on 25 Nov after a Houthi attack, adding to inflation worries.',
- 'Bank Negara’s possible 2027 hike and Q3 growth of 5.5% favour Malaysian banks, which carried the index this week.']};
+const NOTE={d:'2026-11-30',items:[
+ 'The KLCI closed Friday up 1.16% at 1,589.24 and opened Monday above 1,600, helped by a Wall Street rebound in AI and chip stocks.',
+ 'Analysts see the tech rebound as technical: doubts about returns on AI spending remain.',
+ 'The expanded 50-stock KLCI line-up is due to be announced this Thursday (3 Dec); possible index changes can move the stocks involved.',
+ 'Year-end window dressing is cited as a possible support for banks and consumer stocks.']};
 
-const CAL=[['2026-11-27','US markets: half-day session (close 1pm New York)','US'],['2026-11-27','IHH Healthcare Q3 results (estimated)','MY'],['2026-12-01','Coca-Cola ex-dividend','US'],['2026-12-02','NVIDIA ex-dividend','US'],['2026-12-09','FOMC decision (hike priced in)','US'],['2026-12-09','Inari ex-dividend (1.5 sen)','MY'],['2026-12-10','US November CPI','US'],['2026-12-24','US markets: half-day session (close 1pm New York)','US'],['2026-12-25','Christmas: US and Bursa closed','US/MY'],['2027-01-01','New Year: US and Bursa closed','US/MY'],['2027-01-21','Bank Negara MPC meeting','MY'],['2027-01-28','SD Guthrie dividend payment','MY']];
+const CAL=[['2026-12-01','Coca-Cola ex-dividend','US'],['2026-12-02','NVIDIA ex-dividend','US'],['2026-12-03','Expanded 50-stock FBM KLCI line-up announced','MY'],['2026-12-09','FOMC decision (hike priced in)','US'],['2026-12-09','Inari ex-dividend (1.5 sen)','MY'],['2026-12-10','US November CPI','US'],['2026-12-24','US markets: half-day session (close 1pm New York)','US'],['2026-12-25','Christmas: US and Bursa closed','US/MY'],['2027-01-01','New Year: US and Bursa closed','US/MY'],['2027-01-21','Bank Negara MPC meeting','MY'],['2027-01-28','SD Guthrie dividend payment','MY']];
 
 // Exchange holidays (weekdays only). NYSE: official 2026–27 calendar. Bursa: 2027 list not yet published —
 // only the fixed-date holidays are listed, so a moving holiday (e.g. Chinese New Year, Hari Raya) may be missed until added.
