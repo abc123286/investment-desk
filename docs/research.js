@@ -2,6 +2,12 @@
    Everything here is dated. The engine (engine.js) treats it as a dated note, never as live data.
    Live prices, 52-week ranges and Yahoo valuation fields come from data/desk.json instead.
    RULES FOR EDITING
+   - FRESHNESS RULE (always follow): start with KLSE Screener's news page (https://www.klsescreener.com/v2/news) and its
+     announcements, but web tools can return an OLD SAVED COPY of a page (seen 1 Dec 2026: a fetch returned items from March).
+     Check the date shown on every item and only use items dated within the last 3 days (Malaysia time). If most items on a page
+     are older than 3 days, treat the page as stale: write "KLSE Screener looked out of date" in your note and use other sources
+     (The Edge, The Star, Bernama, NST...). Confirm each event's date from the article itself or a second source before adding it,
+     and set d to the real event date. Never add old news as new.
    - News events (N): add new ones with an id, date d, score s (−100…+100), tk = {TICKER: relevance 0–1}. Any ticker in the
      updater's list can be tagged, researched or not.
    - FLAGS: open event risks. Only close one by adding resolved:'YYYY-MM-DD' (they never expire on their own).
