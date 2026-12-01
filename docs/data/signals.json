@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-01T08:46:46.597Z",
+ "updated": "2026-12-01T08:51:46.927Z",
  "open": [
   {
    "id": "MAYBANK-2026-11-27",
@@ -21,8 +21,8 @@
    "target": 11.68,
    "rr": 3,
    "horizonDays": 365,
-   "last": 10.34,
-   "lastAt": "2026-12-01T08:45:32.000Z",
+   "last": 10.36,
+   "lastAt": "2026-12-01T08:50:35.000Z",
    "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
@@ -46,8 +46,8 @@
    "target": 8.31,
    "rr": 2.97,
    "horizonDays": 365,
-   "last": 7.45,
-   "lastAt": "2026-12-01T08:45:32.000Z",
+   "last": 7.46,
+   "lastAt": "2026-12-01T08:50:35.000Z",
    "lastLabel": "Buy Candidate",
    "weak": 0,
    "dataGap": null
@@ -71,8 +71,8 @@
    "target": 15.94,
    "rr": 5.87,
    "horizonDays": 365,
-   "last": 13.04,
-   "lastAt": "2026-12-01T08:45:32.000Z",
+   "last": 13.06,
+   "lastAt": "2026-12-01T08:50:35.000Z",
    "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
