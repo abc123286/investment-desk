@@ -95,12 +95,19 @@ def close_utc(day: str, m: str) -> datetime:
     return datetime(d.year, d.month, d.day, h, 0, tzinfo=NY).astimezone(timezone.utc)
 
 
+SPLITS = {}  # Yahoo symbol -> [[date, ratio], ...] seen in the fetched history (e.g. 2.0 = 2-for-1)
+
+
 def closes(sym: str, period: str = "3mo"):
-    """[(YYYY-MM-DD, close), ...] oldest first, or [] after 3 failed tries."""
+    """[(YYYY-MM-DD, close), ...] oldest first, or [] after 3 failed tries. Also records stock splits in SPLITS."""
     for attempt in range(3):
         try:
             h = yf.Ticker(sym).history(period=period, interval="1d", auto_adjust=False)
             out = [(ts.strftime("%Y-%m-%d"), round(c, 4)) for ts, c in ((ts, num(r.get("Close"))) for ts, r in h.iterrows()) if c is not None]
+            if "Stock Splits" in getattr(h, "columns", []):
+                sp = [[ts.strftime("%Y-%m-%d"), round(float(v), 6)] for ts, v in h["Stock Splits"].items() if num(v) and float(v) not in (0.0, 1.0)]
+                if sp:
+                    SPLITS[sym] = sp
             if out:
                 return out
         except Exception as e:
@@ -179,6 +186,7 @@ def stock(page_t, ysym, tv, m, sec, kw, now):
         "lo": num(inf.get("fiftyTwoWeekLow")), "hi": num(inf.get("fiftyTwoWeekHigh")),
         "mc": num(inf.get("marketCap")), "hist": [c for _, c in hist[-30:]][::-1],
         "histDates": [x for x, _ in hist[-30:]][::-1],
+        **({"splits": SPLITS[ysym]} if ysym in SPLITS else {}),
     }
 
 
@@ -226,13 +234,16 @@ def uni_record(sym, sec, x, m, now, used):
     if m == "MY":
         if not re.fullmatch(r"\d{4}\.KL", sym):  # ordinary shares only (no warrants, ETFs or structured warrants)
             return None
-        t = (x.get("shortName") or sym[:4]).strip().upper().replace(" ", "")
+        t = re.sub(r"[^A-Z0-9&.\-]", "", (x.get("shortName") or "").upper()) or sym[:4]
     else:
         if x.get("quoteType") != "EQUITY" or x.get("exchange") not in US_EXCH:
             return None
         t = sym
-    if t in used:
+    if t in used:  # e.g. Bursa "OSK" vs US "OSK": the Bursa one becomes "OSK.MY" (each stock is identified by its Yahoo symbol)
         t = t + (".MY" if m == "MY" else ".US")
+    n = 2
+    while t in used:
+        t = f"{t}{n}"; n += 1
     p = num(x.get("regularMarketPrice"))
     ts = x.get("regularMarketTime")
     if not p or p <= 0 or not ts:
@@ -254,6 +265,44 @@ def uni_record(sym, sec, x, m, now, used):
     if m == "US":
         rec["ex"] = US_EXCH[x["exchange"]]
     return {k: v for k, v in rec.items() if v is not None}  # fetch time is stored once per market (uniAsOf)
+
+
+ENRICH_BUDGET = int(os.environ.get("DESK_ENRICH", "40"))  # stocks per run that get analyst target / count / rating
+ENRICH_MAX_AGE = timedelta(days=7)
+
+
+def enrich(recs, cache, now, stamp):
+    """Fetch analyst target, analyst count and rating for a rotating batch of whole-market stocks (biggest first),
+    cache them for a week, and apply the cache to every record. Over a day or two this covers the whole market."""
+    def age_ok(c):
+        try:
+            return now - datetime.fromisoformat(c["ts"].replace("Z", "+00:00")) < ENRICH_MAX_AGE
+        except Exception:
+            return False
+    todo = [r for r in recs if not (r["y"] in cache and age_ok(cache[r["y"]]))]
+    todo.sort(key=lambda r: (r["y"] in cache, -(r.get("mc") or 0)))
+    started, done = time.time(), 0
+    for r in todo[:ENRICH_BUDGET]:
+        if time.time() - started > 75:
+            break
+        try:
+            inf = yf.Ticker(r["y"]).info or {}
+        except Exception as e:
+            print(f"  enrich {r['y']} failed: {e}", file=sys.stderr)
+            continue
+        rec = (inf.get("recommendationKey") or "").strip().lower()
+        na = inf.get("numberOfAnalystOpinions")
+        cache[r["y"]] = {"tgt": num(inf.get("targetMeanPrice")), "na": int(na) if isinstance(na, (int, float)) and na > 0 else None,
+                         "an": None if rec in ("", "none", "n/a") else rec.replace("_", " ").title(), "ts": stamp}
+        done += 1
+        time.sleep(SLEEP)
+    for r in recs:
+        c = cache.get(r["y"])
+        if c and c.get("tgt") and c["tgt"] > 0:
+            r["tgt"], r["na"] = c["tgt"], c.get("na")
+            if c.get("an"):
+                r["an"] = c["an"]
+    return done
 
 
 def pick_market(now: datetime) -> str:
@@ -313,28 +362,51 @@ def main() -> int:
 
     # whole market: everything not already covered in detail above
     core_syms = {r.get("y") for r in out_stocks}
-    used = {r["t"] for r in out_stocks}
     prev_uni = {r["y"]: r for r in prev.get("uni", []) if r and r.get("y")}
-    uni, uni_fresh = [], {}
+    # short names already taken: core stocks AND the other market's list (so "OSK" can't collide silently)
+    used = {r["t"] for r in out_stocks} | {r["t"] for r in prev_uni.values() if r.get("m") not in markets}
+    uni, uni_fresh, uni_warn = [], {}, dict(prev.get("uniWarn") or {})
     uni_asof = dict(prev.get("uniAsOf") or {})
+    enrich_path = OUT.parent / "enrich.json"
+    try:
+        enrich_cache = json.loads(enrich_path.read_text()) if enrich_path.exists() else {}
+    except Exception:
+        enrich_cache = {}
     for m in ["US", "MY"]:
+        prev_m = [r for r in prev_uni.values() if r["m"] == m and r["y"] not in core_syms]
         if m not in markets:
-            uni += [r for r in prev_uni.values() if r["m"] == m and r["y"] not in core_syms]
+            uni += prev_m
             continue
         found, ok_req, bad_req = screen_all(m)
-        n = 0
+        new = []
         for sym, (sec, x) in found.items():
             if sym in core_syms:
                 continue
             r = uni_record(sym, sec, x, m, now, used)
             if r:
-                used.add(r["t"]); uni.append(r); n += 1
-        if bad_req and not n:  # the screener failed: keep yesterday's list, clearly marked
-            uni += [dict(r, stale=True) for r in prev_uni.values() if r["m"] == m and r["y"] not in core_syms]
+                used.add(r["t"]); new.append(r)
+        n = len(new)
+        partial = bad_req > 0 or (prev_m and n < 0.8 * len(prev_m))
+        if partial:
+            # keep every stock we had before that this run missed, marked old with its own last update time
+            got = {r["y"] for r in new}
+            kept = [dict(r, stale=True, a=r.get("a") or uni_asof.get(m) or prev.get("updated")) for r in prev_m if r["y"] not in got]
+            for r in kept:
+                if r["t"] in used:
+                    r["t"] = r["t"] + ".MY" if m == "MY" else r["t"] + ".US"
+                used.add(r["t"])
+            new += kept
+            uni_warn[m] = {"at": stamp, "fresh": n, "kept": len(kept), "failedRequests": bad_req}
+            print(f"WARNING: whole-market {m} list only partly updated ({n} fresh, {len(kept)} kept from before, {bad_req} failed requests)", file=sys.stderr)
+        else:
+            uni_warn.pop(m, None)
+        done = enrich(new, enrich_cache, now, stamp)
+        uni += new
         uni_fresh[m] = n
         if n:
             uni_asof[m] = stamp
-        print(f"Whole market {m}: {n} stocks ({ok_req} requests ok, {bad_req} failed)")
+        print(f"Whole market {m}: {n} fresh stocks ({ok_req} requests ok, {bad_req} failed); analyst data fetched for {done}")
+    enrich_path.write_text(json.dumps(enrich_cache, separators=(",", ":")))
 
     idx, series = dict(prev.get("idx") or {}), dict(prev.get("series") or {})
     idx_failed = []
@@ -366,13 +438,15 @@ def main() -> int:
         "lastAttempt": stamp,
         "lastAttemptMarkets": markets,
         "source": "Yahoo Finance via yfinance (delayed ~15 min / end-of-day)",
-        "stocks": out_stocks, "uni": uni, "uniFresh": uni_fresh, "uniAsOf": uni_asof, "idx": idx, "series": series,
+        "stocks": out_stocks, "uni": uni, "uniFresh": uni_fresh, "uniAsOf": uni_asof, "uniWarn": uni_warn, "idx": idx, "series": series,
         "mkUpdated": mk_updated,
         "failed": failed, "idxFailed": idx_failed,
         "fresh": fresh_count, "attempted": attempted,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
+    # tiny file the page checks every minute, so it only downloads the big file when something changed
+    (OUT.parent / "stamp.json").write_text(json.dumps({"updated": out["updated"], "lastAttempt": stamp, "mkUpdated": mk_updated}))
     print(f"Fresh: {fresh_count} of {attempted}. Failed stocks: {failed}. Failed indices: {idx_failed}")
     if bad_markets:
         # The file is still written (so the page can show the failed attempt), but the run fails visibly.

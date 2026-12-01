@@ -11,12 +11,13 @@ async function getJSON(u,ms=6000){try{const c=new AbortController();const t=setT
 let E,LIVE,SIGS;
 function start(){
 E=makeEngine({R:DESK_RESEARCH,live:LIVE,signals:SIGS,now:nowDate()});
-const {S,H,ALL,IDX,CH,N,STRAT,COMP,US,MY,REGX,money,fmtD,fmtDY,hhmm,whenMYT,RANKL,rank}=E;let FX=E.FX;
+let S,H,ALL,IDX,CH,N,STRAT,COMP,US,MY,REGX,money,fmtD,fmtDY,hhmm,whenMYT,RANKL,rank,FX,nUS,nMY;
+function bindE(){({S,H,ALL,IDX,CH,N,STRAT,COMP,US,MY,REGX,money,fmtD,fmtDY,hhmm,whenMYT,RANKL,rank}=E);FX=E.FX;nUS=S.filter(x=>x.m==='US').length;nMY=S.filter(x=>x.m==='MY').length}
+bindE();
 const pct=(v,d=1)=>ok(v)?(v>=0?'+':'')+(v*100).toFixed(d)+'%':'n/a';
 const sgn=v=>v>0?'up':v<0?'dn':'';
 const n1=(v,d=1)=>ok(v)?v.toFixed(d):'n/a';
 const chg=v=>ok(v)?`${v>=0?'+':''}${v.toFixed(2)}%`:'n/a';
-const nUS=S.filter(x=>x.m==='US').length,nMY=S.filter(x=>x.m==='MY').length;
 let STRATK=store.get('desk-strat','bal');if(!STRAT[STRATK])STRATK='bal';
 let WATCH=new Set(store.get('desk-watch',[]));
 const star=t=>`<button type="button" class="star" data-star="${esc(t)}" aria-pressed="${WATCH.has(t)}" aria-label="${WATCH.has(t)?'Remove '+esc(t)+' from':'Add '+esc(t)+' to'} watchlist">${WATCH.has(t)?'★':'☆'}</button>`;
@@ -24,10 +25,11 @@ const star=t=>`<button type="button" class="star" data-star="${esc(t)}" aria-pre
 function ageTag(x){const A=ALL[x.t]&&!ALL[x.t].bad?ALL[x.t].age:E.ageInfo(x);
  if(A.kind==='intraday')return `<span class="up">Intraday · ${esc(hhmm(x.asOf))}</span> · delayed ~15 min`;
  if(A.kind==='partial')return `<span class="stale">Partial day · ${esc(whenMYT(x.asOf))}</span> · not a close`;
+ if(A.kind==='untraded')return `<span class="stale">Last traded ${esc(fmtD(x.d))}</span> · no trades since`;
  if(A.kind==='stale')return `<span class="stale">Old · close ${esc(fmtD(x.d))} · ${A.missed} newer close${A.missed>1?'s':''} missing</span>`;
  return `Close · ${esc(fmtD(x.d))}${x.live?'':' · research snapshot'}`}
 const scoreCell=s=>s===null?'<span class="mute">n/a</span>':`<div class="sc"><b>${s}</b><div class="bar"><i style="width:${s}%;background:${s>=55?'var(--up)':s>=40?'var(--brown)':'var(--dn)'}"></i></div></div>`;
-const labelCell=e=>`<span class="cls c-${e.cc}">${esc(e.cls)}</span>${e.sig?'<br><span class="sm lock">signal locked</span>':e.caps.length&&e.cls!=='Incomplete data'?'<br><span class="sm wn">capped</span>':''}`;
+const labelCell=e=>`<span class="cls c-${e.cc}">${esc(e.cls)}</span>${e.basic?'<br><span class="sm mute">basic score</span>':''}${e.sig?'<br><span class="sm lock">signal locked</span>':e.caps.length&&e.cls!=='Incomplete data'?'<br><span class="sm wn">capped</span>':''}`;
 
 /* ================= HEADER ================= */
 function header(){
@@ -129,9 +131,9 @@ function stockFile(t){
  const sk=STRATK,e=E.evaluate(x,sk);
  if(e.bad){box.innerHTML=`<h2>${esc(x.n)}</h2><p class="dn">Excluded from scoring: ${esc(e.why.join(', '))}.</p><p><a href="#screener">Back to the screener</a></p>`;return}
  const M=e.M,alt=x.cur==='USD'?`≈ RM${(x.p*FX).toFixed(2)}`:`≈ $${(x.p/FX).toFixed(2)}`;
- const G=e.sig?{eLo:e.sig.entryLo,eHi:e.sig.entryHi,mid:e.sig.mid,stop:e.sig.stop,tgt:e.sig.target,rr:(e.sig.target-e.sig.mid)/(e.sig.mid-e.sig.stop),good:true,locked:true}:e.plan;
+ const G=e.sig?{eLo:e.sig.entryLo,eHi:e.sig.entryHi,mid:e.sig.mid,stop:e.sig.stop,tgt:e.sig.target,rr:(e.sig.target-E.sigBase(e.sig))/(E.sigBase(e.sig)-e.sig.stop),good:true,locked:true}:e.plan;
  const news=M.news.parts.sort((a,b)=>b.e.d.localeCompare(a.e.d));
- const lockBox=e.sig?`<div class="lockbox"><b>Signal locked on ${esc(fmtD(e.sig.issued))}</b> at ${esc(e.sig.label)} (Balanced strategy, price ${money(e.sig.priceAtIssue,x.cur)}). Entry, stop and target below were fixed then and do not move with the price.${e.sigState==='stop'?` <b class="dn">The price is now at or below the stop: the signal closes at the next update.</b>`:e.sigState==='target'?` <b class="up">The price has reached the target.</b>`:''}</div>`:'';
+ const lockBox=e.sig?`<div class="lockbox"><b>Signal locked on ${esc(fmtD(e.sig.issued))}</b> at ${esc(e.sig.label)} (Balanced strategy, price ${money(e.sig.priceAtIssue,x.cur)}). Entry, stop and target below were fixed then and do not move with the price. Gains and reward/risk are measured from that price.${e.sig.adjusted?' '+esc(e.sig.adjusted):''}${e.sig.held?` <b class="wn">${esc(e.sig.held)}</b>`:''}${e.sig.dataGap?` <span class="wn">${esc(e.sig.dataGap)}</span>`:''}${e.sigState==='stop'?` <b class="dn">The price is now at or below the stop: the signal closes at the next update.</b>`:e.sigState==='target'?` <b class="up">The price has reached the target.</b>`:''}</div>`:'';
  const planHtml=G?`${lockBox}${!G.locked?`<p class="sm mute">${rank(E.evaluate(x,'bal').cls)>=4?'Indicative plan. A signal locks at the next update if the Balanced label stays at Accumulate or better.':'Indicative plan only: no signal is open, because the Balanced label is below Accumulate. It is recalculated every update and is not a recommendation.'}</p>`:''}
  ${G.good?'':`<div class="warnbox"><b>${G.tgt<=G.eHi?'No upside to the consensus target':'Poor reward/risk ('+G.rr.toFixed(1)+' : 1)'}</b>: below the 1.5 : 1 minimum, so this setup is not worth taking on these numbers.</div>`}
  <dl class="kv"><dt>Entry zone</dt><dd>${money(G.eLo,x.cur)} – ${money(G.eHi,x.cur)}</dd><dt>Target${G.locked?' (locked)':' (consensus)'}</dt><dd>${money(G.tgt,x.cur)} <span class="${sgn(G.tgt-G.mid)}">(${pct(G.tgt/G.mid-1)} from entry mid)</span></dd><dt>Stop${G.locked?' (locked)':''}</dt><dd>${money(G.stop,x.cur)} <span class="dn">(${pct(G.stop/G.mid-1)})</span></dd><dt>Reward / risk</dt><dd class="${G.good?'':'wn'}">${G.rr>0?G.rr.toFixed(1)+' : 1':'none'}</dd><dt>Horizon</dt><dd>${esc(e.h)}</dd></dl>
@@ -143,12 +145,12 @@ function stockFile(t){
  if(M.nearLow)liveFacts.push(`Live: within 3% of its 52-week low (${money(M.lo,x.cur)}).`);
  if(x.disagree)liveFacts.push(`Sources disagree on forward P/E: research note ${n1(x.disagree.res)} (from ${fmtD(x.disagree.resD)}, at today’s price) vs Yahoo ${n1(x.disagree.yahoo)}. The higher (less flattering) figure is used.`);
  if(M.flag)liveFacts.push(`Open event risk since ${fmtD(M.flag.d)}: ${M.flag.t}. It stays open until someone marks it resolved.`);
- box.innerHTML=`<p class="sm"><a href="#screener">← Screener</a></p>
+ box.innerHTML=`<p class="sm"><a href="#screener">← Screener</a> <button type="button" id="stockNew" class="pri sm" hidden>New prices are in — update this page</button></p>
  <div class="file"><div>
  <h2 style="margin-bottom:4px">${star(x.t)} ${esc(x.n)} <span class="mute">${esc(x.t)} · ${esc(x.ex)}</span></h2>
  <p class="mute sm">${esc(x.sec)} · market cap ${esc(x.mc||'n/a')} · ${x.an?(x.na?`${esc(x.an)} consensus from ${x.na} analysts`:`analyst rating ${esc(x.an)} (number of analysts not given)`):'no analyst rating on file'}</p>
  <div style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;margin:10px 0"><div class="big">${money(x.p,x.cur)}</div><div><span class="${sgn(x.ch)}"><b>${chg(x.ch)}</b></span> <span class="mute">${alt} at ${FX.toFixed(4)}</span><br><span class="sm">${ageTag(x)}</span></div></div>
- <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="cls c-${e.cc}" style="font-size:15px">${esc(e.cls)}</span><span class="chip">Score ${e.score} · ${esc(STRAT[sk].n)}</span><span class="chip">Data confidence ${e.conf}</span><label class="sm mute" style="display:flex;gap:6px;align-items:center">Strategy <select id="sfStrat"></select></label></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="cls c-${e.cc}" style="font-size:15px">${esc(e.cls)}</span><span class="chip">Score ${e.score} · ${esc(STRAT[sk].n)}</span><span class="chip">Data confidence ${e.conf}</span>${e.basic?'<span class="chip" title="No analyst covers this stock">Basic score: no analyst target</span>':''}<label class="sm mute" style="display:flex;gap:6px;align-items:center">Strategy <select id="sfStrat"></select></label></div>
  ${e.caps.map(c=>`<div class="warnbox">${esc(c)}</div>`).join('')}
  ${M.age.partial?`<div class="warnbox">This price was fetched at ${esc(whenMYT(x.asOf))}, before that day’s close. It is not a closing price.</div>`:''}
  ${M.earnIn!==null&&M.earnIn>=0&&M.earnIn<=7?`<div class="warnbox">Earnings due ${M.earnIn===0?'today':`in ${M.earnIn} day${M.earnIn>1?'s':''}`}: the price can gap either way.</div>`:''}
@@ -178,6 +180,7 @@ function stockFile(t){
  ${x.researched?`<h3 style="margin-top:12px">Catalysts <span class="mute sm">(AI research note, written ${esc(fmtD(x.rd))})</span></h3><ul class="ev">${x.cat.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
  <h3 style="margin-top:12px">Risks <span class="mute sm">(same note; figures in it are as of ${esc(fmtD(x.rd))})</span></h3><ul class="ev">${x.rk.map(c=>`<li>${esc(c)}</li>`).join('')}${G?`<li>A close below ${money(G.stop,x.cur)}.</li>`:''}</ul>`:`<h3 style="margin-top:12px">Not researched yet</h3><p class="sm">Nobody has reviewed this company’s catalysts and risks, so the label is capped at Hold and confidence is 15 points lower. The numbers come straight from Yahoo Finance.</p>`}
  <h3 style="margin-top:12px">Sources and timestamps</h3><ul class="ev sm"><li>Price ${money(x.p,x.cur)} — ${ageTag(x)} — <a href="${esc(x.pu)}">${esc(x.ps)}</a></li><li>Forward P/E and earnings: ${x.valSrc==='research'?`research note dated ${esc(fmtDY(x.fd))} — <a href="${esc(x.fu||x.pu)}">source</a>`:`Yahoo Finance, date of the estimate unknown — <a href="${esc(x.fu||x.pu)}">source</a>`}</li><li>Analyst target: ${!x.tgt?'none on file':x.tgtSrc==='Yahoo'?'Yahoo Finance':x.fd?`research note dated ${esc(fmtDY(x.fd))}`:'n/a'}</li><li>52-week range: ${x.rangeSrc==='Yahoo'?'Yahoo Finance, same update as the price':'research note'}</li>${M.ind?`<li>Price history: ${M.ind.n} closes${M.ind.gaps?`, ${M.ind.gaps} missing day`:''}</li>`:''}<li>Scores, confidence, news sum and plan: calculated by this site’s engine (see <a href="#method">Method</a>).</li></ul></div></div>`;
+ $('stockNew').onclick=()=>stockFile(t);
  const s2=$('sfStrat');s2.innerHTML=Object.entries(STRAT).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join('');s2.value=STRATK;
  s2.addEventListener('change',()=>{STRATK=s2.value;store.set('desk-strat',STRATK);document.querySelectorAll('.stratSel').forEach(o=>o.value=STRATK);topTable();screener(true);stockFile(t)});
  if(G){const upd=()=>{const a=parseFloat($('szA').value),r=parseFloat($('szR').value);sizer={acct:a>0?a:0,risk:r>0?Math.min(r,10):0};store.set('desk-size',sizer);$('szOut').innerHTML=sizeOut(x,G)};$('szA').addEventListener('input',upd);$('szR').addEventListener('input',upd)}
@@ -198,35 +201,56 @@ function stockFile(t){
 }
 
 /* ================= MY STOCKS: watchlist + portfolio ================= */
-let PORT=store.get('desk-port',[]);if(!Array.isArray(PORT))PORT=[];
+let PORT=store.get('desk-port',[]);if(!Array.isArray(PORT))PORT=[];let editIdx=-1;
+const findStock=v=>{const k=String(v||'').split(' — ')[0].trim().toLowerCase();if(!k)return null;return S.find(x=>x.t.toLowerCase()===k)||S.find(x=>String(x.y||'').toLowerCase().split('.')[0]===k)||null};
+function fillPicker(){const dl=$('pTList');if(dl.options.length)return;dl.innerHTML=S.slice().sort((a,b)=>a.t.localeCompare(b.t)).map(x=>`<option value="${esc(x.t)} — ${esc(x.n)}"></option>`).join('')}
+function pickChanged(){const x=findStock($('pT').value);$('pCl').textContent=x?`Average price paid (${x.cur==='USD'?'US$':'RM'})`:'Average price paid';$('pFxL').hidden=!(x&&x.cur==='USD');if(x&&x.cur==='USD'&&!$('pFx').value)$('pFx').value=FX.toFixed(4)}
 function mine(){
- const pSel=$('pT');if(!pSel.options.length)pSel.innerHTML=S.slice().sort((a,b)=>a.t.localeCompare(b.t)).map(x=>`<option value="${esc(x.t)}">${esc(x.t)} — ${esc(x.n)}</option>`).join('');
+ fillPicker();
  const W=[...WATCH].map(t=>S.find(x=>x.t===t)).filter(Boolean);
  $('watchTable').innerHTML=W.length?`<thead><tr><th class="st"></th><th>Stock</th><th class="n">Price</th><th class="n">Day</th><th>Label</th></tr></thead><tbody>${W.map(x=>{const e=E.evaluate(x,STRATK);return `<tr class="row" tabindex="0" data-t="${esc(x.t)}"><td class="st">${star(x.t)}</td><td><b>${esc(x.t)}</b> <span class="sm mute">${esc(x.n)}</span></td><td class="n">${money(x.p,x.cur)}</td><td class="n ${sgn(x.ch)}">${chg(x.ch)}</td><td>${e.bad?'':labelCell(e)}</td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="mute">Tap ☆ next to any stock in the screener or a stock file to add it here.</td></tr></tbody>';
- let totV=0,totC=0;const rows=PORT.map((h,i)=>{const x=S.find(s=>s.t===h.t);if(!x)return `<tr><td>${esc(h.t)}</td><td colspan="6" class="mute">No longer tracked</td><td><button type="button" class="sm" data-del="${i}">Remove</button></td></tr>`;
-  const v=h.qty*x.p,c=h.qty*h.cost,toRM=x.cur==='USD'?FX:1;totV+=v*toRM;totC+=c*toRM;const e=E.evaluate(x,STRATK),stop=e.sig?e.sig.stop:null;
-  return `<tr><td><a href="#stock-${esc(x.t.toLowerCase())}"><b>${esc(x.t)}</b></a></td><td class="n">${h.qty.toLocaleString('en-US')}</td><td class="n">${money(h.cost,x.cur)}</td><td class="n">${money(x.p,x.cur)}<br><span class="sm">${ageTag(x)}</span></td><td class="n">${money(v,x.cur)}</td><td class="n ${sgn(v-c)}">${money(v-c,x.cur)}<br><span class="sm">${pct(v/c-1)}</span></td><td>${e.bad?'':labelCell(e)}${stop?`<br><span class="sm">locked stop ${money(stop,x.cur)}</span>`:''}</td><td><button type="button" class="sm" data-del="${i}">Remove</button></td></tr>`}).join('');
- $('portTable').innerHTML=PORT.length?`<thead><tr><th>Stock</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Price</th><th class="n">Value</th><th class="n">Gain / loss</th><th>Label now</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="4"><b>Total in ringgit</b> <span class="sm mute">(US holdings at USD/MYR ${FX.toFixed(4)})</span></td><td class="n"><b>RM${totV.toLocaleString('en-US',{maximumFractionDigits:0})}</b></td><td class="n ${sgn(totV-totC)}"><b>RM${(totV-totC).toLocaleString('en-US',{maximumFractionDigits:0})}</b><br><span class="sm">${pct(totC?totV/totC-1:null)}</span></td><td colspan="2"></td></tr></tfoot>`:'<tbody><tr><td class="mute">No holdings yet. Add one below. Holdings are saved only in this browser.</td></tr></tbody>'}
-$('portForm').addEventListener('submit',ev=>{ev.preventDefault();const t=$('pT').value,q=parseFloat($('pQ').value),c=parseFloat($('pC').value);
+ let totV=0,totC=0;const rows=PORT.map((h,i)=>{const x=S.find(s=>s.t===h.t)||(h.y&&S.find(s=>s.y===h.y));const btns=`<button type="button" class="sm" data-edit="${i}">Edit</button> <button type="button" class="sm" data-del="${i}">Remove</button>`;
+  if(!x)return `<tr><td>${esc(h.t)}</td><td colspan="6" class="mute">No longer on the site</td><td>${btns}</td></tr>`;
+  // ringgit values: today's rate for the value, the rate on the day you bought for the cost
+  const v=h.qty*x.p,c=h.qty*h.cost,fxNow=x.cur==='USD'?FX:1,fxBuy=x.cur==='USD'?(h.fx||FX):1;totV+=v*fxNow;totC+=c*fxBuy;const e=E.evaluate(x,STRATK),stop=e.sig?e.sig.stop:null;
+  return `<tr><td><a href="#stock-${esc(x.t.toLowerCase())}"><b>${esc(x.t)}</b></a></td><td class="n">${h.qty.toLocaleString('en-US')}</td><td class="n">${money(h.cost,x.cur)}${x.cur==='USD'?`<br><span class="sm mute">at ${(h.fx||FX).toFixed(4)}${h.fx?'':' (rate not saved)'}</span>`:''}</td><td class="n">${money(x.p,x.cur)}<br><span class="sm">${ageTag(x)}</span></td><td class="n">${money(v,x.cur)}</td><td class="n ${sgn(v-c)}">${money(v-c,x.cur)}<br><span class="sm">${pct(v/c-1)}</span>${x.cur==='USD'?`<br><span class="sm ${sgn(v*fxNow-c*fxBuy)}">RM${(v*fxNow-c*fxBuy).toLocaleString('en-US',{maximumFractionDigits:0})} incl. currency</span>`:''}</td><td>${e.bad?'':labelCell(e)}${stop?`<br><span class="sm">locked stop ${money(stop,x.cur)}</span>`:''}</td><td>${btns}</td></tr>`}).join('');
+ $('portTable').innerHTML=PORT.length?`<thead><tr><th>Stock</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Price</th><th class="n">Value</th><th class="n">Gain / loss</th><th>Label now</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="4"><b>Total in ringgit</b> <span class="sm mute">(US holdings valued at today's USD/MYR ${FX.toFixed(4)}; cost at the rate when bought)</span></td><td class="n"><b>RM${totV.toLocaleString('en-US',{maximumFractionDigits:0})}</b></td><td class="n ${sgn(totV-totC)}"><b>RM${(totV-totC).toLocaleString('en-US',{maximumFractionDigits:0})}</b><br><span class="sm">${pct(totC?totV/totC-1:null)}</span></td><td colspan="2"></td></tr></tfoot>`:'<tbody><tr><td class="mute">No holdings yet. Add one below. Holdings are saved only in this browser; use “Save a backup” to keep a copy.</td></tr></tbody>'}
+const resetPortForm=()=>{editIdx=-1;['pT','pQ','pC','pFx'].forEach(id=>$(id).value='');$('pSubmit').textContent='Add holding';$('pCancel').hidden=true;$('pFxL').hidden=true};
+$('portForm').addEventListener('submit',ev=>{ev.preventDefault();const x=findStock($('pT').value),q=parseFloat($('pQ').value),c=parseFloat($('pC').value),fx=parseFloat($('pFx').value);
+ if(!x){$('pMsg').textContent='Pick a stock from the list (type a few letters of its name or code).';return}
  if(!(q>0)||!(c>0)){$('pMsg').textContent='Enter the number of shares and the average price you paid.';return}
- PORT.push({t,qty:q,cost:c,added:new Date().toISOString().slice(0,10)});store.set('desk-port',PORT);$('pQ').value='';$('pC').value='';$('pMsg').textContent=`Added ${q} ${t}.`;mine()});
-$('portTable').addEventListener('click',ev=>{const b=ev.target.closest('[data-del]');if(!b)return;PORT.splice(+b.dataset.del,1);store.set('desk-port',PORT);mine()});
-$('pT').addEventListener('change',()=>{const x=S.find(s=>s.t===$('pT').value);$('pCl').textContent=x?`Average price paid (${x.cur==='USD'?'US$':'RM'})`:'Average price paid'});
+ const h={t:x.t,y:x.y||null,qty:q,cost:c,fx:x.cur==='USD'&&fx>0?fx:undefined,added:editIdx>=0?PORT[editIdx].added:new Date().toISOString().slice(0,10)};
+ if(editIdx>=0){PORT[editIdx]=h;$('pMsg').textContent=`Updated ${x.t}.`}else{PORT.push(h);$('pMsg').textContent=`Added ${q} ${x.t}.`}
+ store.set('desk-port',PORT);resetPortForm();mine()});
+$('portTable').addEventListener('click',ev=>{const d=ev.target.closest('[data-del]'),ed=ev.target.closest('[data-edit]');
+ if(d){PORT.splice(+d.dataset.del,1);store.set('desk-port',PORT);resetPortForm();mine();return}
+ if(ed){editIdx=+ed.dataset.edit;const h=PORT[editIdx],x=S.find(s=>s.t===h.t);$('pT').value=x?`${x.t} — ${x.n}`:h.t;$('pQ').value=h.qty;$('pC').value=h.cost;$('pFx').value=h.fx||'';pickChanged();$('pSubmit').textContent='Save changes';$('pCancel').hidden=false;$('portForm').scrollIntoView({block:'center'})}});
+$('pCancel').addEventListener('click',resetPortForm);
+$('pT').addEventListener('change',pickChanged);$('pT').addEventListener('input',pickChanged);
+$('pExport').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({kind:'investment-desk-portfolio',saved:new Date().toISOString(),holdings:PORT,watchlist:[...WATCH]},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='investment-desk-backup.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)});
+$('pImport').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const hs=Array.isArray(j)?j:j.holdings;
+  if(!Array.isArray(hs)||!hs.every(h=>h&&typeof h.t==='string'&&h.qty>0&&h.cost>0))throw new Error('not a backup file');
+  PORT=hs;store.set('desk-port',PORT);if(Array.isArray(j.watchlist)){WATCH=new Set(j.watchlist.filter(t=>typeof t==='string'));store.set('desk-watch',[...WATCH])}
+  $('pMsg').textContent=`Restored ${hs.length} holding${hs.length===1?'':'s'} from the backup.`;mine()}catch(e){$('pMsg').textContent='That file is not an Investment Desk backup.'}ev.target.value=''});
 
 /* ================= SIGNAL RECORD ================= */
 function trackView(){const T=E.track();
- $('trackSum').innerHTML=T.n?`<p><b>${T.n}</b> closed signal${T.n>1?'s':''}: ${T.target} reached target, ${T.stopped} stopped out, ${T.withdrawn} withdrawn, ${T.expired} expired. Average result ${pct(T.avg)} (measured from the entry midpoint).</p>`:'<p>No signal has closed yet, so there is no track record. It builds up automatically from here.</p>';
- const row=(s,open)=>{const x=S.find(y=>y.t===s.t),cur=s.cur;return `<tr><td><a href="#stock-${esc(s.t.toLowerCase())}"><b>${esc(s.t)}</b></a></td><td>${esc(fmtD(s.issued))}</td><td>${esc(s.label)}</td><td class="n">${money(s.entryLo,cur)}–${money(s.entryHi,cur)}</td><td class="n">${money(s.stop,cur)}</td><td class="n">${money(s.target,cur)}</td><td class="n">${open?money(x?x.p:null,cur):money(s.closePrice,cur)}</td><td class="n ${sgn(s.ret)}">${pct(s.ret)}</td><td>${open?(x&&x.p<=s.stop?'<span class="dn">at/below stop</span>':'open'):esc(s.outcome)+(s.closedOn?' '+esc(fmtD(s.closedOn)):'')}</td></tr>`};
+ $('trackSum').innerHTML=T.n?`<p><b>${T.n}</b> closed signal${T.n>1?'s':''}: ${T.target} reached target, ${T.stopped} stopped out, ${T.withdrawn} withdrawn, ${T.expired} expired. Average result ${pct(T.avg)}, measured from the price when each signal was issued.</p>`:'<p>No signal has closed yet, so there is no track record. It builds up automatically from here.</p>';
+ const row=(s,open)=>{const x=S.find(y=>y.t===s.t),cur=s.cur;return `<tr><td><a href="#stock-${esc(s.t.toLowerCase())}"><b>${esc(s.t)}</b></a></td><td>${esc(fmtD(s.issued))}</td><td>${esc(s.label)}</td><td class="n">${money(s.entryLo,cur)}–${money(s.entryHi,cur)}</td><td class="n">${money(s.stop,cur)}</td><td class="n">${money(s.target,cur)}</td><td class="n">${open?money(x?x.p:null,cur):money(s.closePrice,cur)}</td><td class="n ${sgn(s.ret)}">${pct(s.ret)}</td><td>${open&&s.held?'<span class="wn">on hold</span>':''}${open?(x&&x.p<=s.stop?'<span class="dn">at/below stop</span>':'open'):esc(s.outcome)+(s.closedOn?' '+esc(fmtD(s.closedOn)):'')}</td></tr>`};
  const head='<thead><tr><th>Stock</th><th>Issued</th><th>Label</th><th class="n">Entry</th><th class="n">Stop</th><th class="n">Target</th><th class="n">Price</th><th class="n">Result</th><th>Status</th></tr></thead>';
  $('trackOpen').innerHTML=T.open.length?head+'<tbody>'+T.open.map(s=>row(s,true)).join('')+'</tbody>':'<tbody><tr><td class="mute">No open signals.</td></tr></tbody>';
  $('trackClosed').innerHTML=T.closed.length?head+'<tbody>'+T.closed.slice().reverse().map(s=>row(s,false)).join('')+'</tbody>':'<tbody><tr><td class="mute">None yet.</td></tr></tbody>'}
 
 /* ================= NEWS VIEW ================= */
-function newsView(){const mk=$('nMkt').value,im=$('nImp').value;
- $('autoNews').innerHTML=E.HEADLINES.length?E.HEADLINES.filter(h=>mk==='ALL'||(S.find(x=>x.t===h.t)||{}).m===mk).slice(0,30).map(h=>`<li><a class="chip" href="#stock-${esc(h.t.toLowerCase())}">${esc(h.t)}</a> <a href="${esc(h.u)}">${esc(h.h)}</a> <span class="mute">— ${esc(h.p)}, ${esc(whenMYT(h.ts))}</span></li>`).join(''):'<li class="mute">No headlines collected yet. They arrive with the next price update.</li>';
+let nShown=10,hShown=8;
+function newsView(keep){if(!keep){nShown=10;hShown=8}const mk=$('nMkt').value,im=$('nImp').value;
+ $('autoNews').innerHTML=E.HEADLINES.length?E.HEADLINES.filter(h=>mk==='ALL'||(S.find(x=>x.t===h.t)||{}).m===mk).slice(0,hShown).map(h=>`<li><a class="chip" href="#stock-${esc(h.t.toLowerCase())}">${esc(h.t)}</a> <a href="${esc(h.u)}">${esc(h.h)}</a> <span class="mute">— ${esc(h.p)}, ${esc(whenMYT(h.ts))}</span></li>`).join(''):'<li class="mute">No headlines collected yet. They arrive with the next price update.</li>';
  const L=N.filter(n=>(mk==='ALL'||n.mk.includes(mk))&&(im==='ALL'||(im==='NEG'&&n.s<0)||(im==='POS'&&n.s>0)||(im==='BIG'&&Math.abs(n.s)>=40))).sort((a,b)=>b.d.localeCompare(a.d));
- $('newsList').innerHTML=L.length?L.map(newsItem).join(''):'<p class="mute">Nothing matches these filters.</p>'}
-['nMkt','nImp'].forEach(id=>$(id).addEventListener('change',newsView));
+ const HL=E.HEADLINES.filter(h=>mk==='ALL'||(S.find(x=>x.t===h.t)||{}).m===mk).length;$('hMore').hidden=HL<=hShown;$('hMore').textContent=`Show more headlines (${HL-hShown} more)`;
+ $('newsList').innerHTML=L.length?L.slice(0,nShown).map(newsItem).join(''):'<p class="mute">Nothing matches these filters.</p>';
+ $('nMore').hidden=L.length<=nShown;$('nMore').textContent=`Show 10 more events (${L.length-nShown} more)`}
+$('nMore').addEventListener('click',()=>{nShown+=10;newsView(true)});$('hMore').addEventListener('click',()=>{hShown+=10;newsView(true)});
+['nMkt','nImp'].forEach(id=>$(id).addEventListener('change',()=>newsView()));
 
 /* ================= SOURCES ================= */
 const srcs=new Map();IDX.forEach(i=>srcs.set(i.u,i.k));E.R.S.forEach(x=>{srcs.set(x.pu,x.t+' price (research)');if(x.fu)srcs.set(x.fu,x.t+' fundamentals (research)')});N.forEach(n=>n.src.forEach(s=>srcs.set(s[1],s[0])));
@@ -299,21 +323,43 @@ $('findForm').addEventListener('submit',ev=>{ev.preventDefault();const q=$('find
  const exact=S.find(x=>x.t.toLowerCase()===ql||String(x.y||'').toLowerCase().split('.')[0]===ql);$('findQ').value='';$('findQ').blur();
  if(exact){location.hash='stock-'+exact.t.toLowerCase();return}
  $('fMkt').value='ALL';fSec.value='ALL';$('fMin').value='0';$('fRes').value='ALL';$('fQ').value=q;location.hash='screener';screener(true)});
+// Update every number in place when new data arrives: no reload, so your search, filters, open rows and scroll stay put.
+window.__deskRefresh=function(){
+ E=makeEngine({R:DESK_RESEARCH,live:LIVE,signals:SIGS,now:nowDate()});bindE();
+ const h=(location.hash||'#command').slice(1),v=h.startsWith('stock-')?'stock':(VIEWS.includes(h)?h:'command'),y=scrollY;
+ const have=new Set([...fSec.options].map(o=>o.value));[...new Set(S.map(x=>x.sec))].sort().forEach(sec=>{if(!have.has(sec))fSec.insertAdjacentHTML('beforeend',`<option>${esc(sec)}</option>`)});
+ header();kpis();topTable();
+ if(v==='command')draw();if(v==='screener')screener();if(v==='live'&&liveDone)board(true);if(v==='news')newsView(true);if(v==='track')trackView();
+ if(v==='mine'&&!$('portForm').contains(document.activeElement))mine();
+ if(v==='stock'){const x=S.find(s=>s.t.toLowerCase()===h.slice(6));const busy=document.activeElement&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+  if(x&&x.m==='MY'&&!busy)stockFile(h.slice(6));else{const nb=$('stockNew');if(nb)nb.hidden=false}}
+ requestAnimationFrame(()=>scrollTo(0,y));window.__desk={E,evaluate:E.evaluate,S}};
 header();kpis();topTable();screener(true);newsView();addEventListener('hashchange',route);route();
 window.__desk={E,evaluate:E.evaluate,S};
 }
 
 (async()=>{
- const q='?t='+Date.now();[LIVE,SIGS]=await Promise.all([getJSON('data/desk.json'+q),getJSON('data/signals.json'+q)]);
- try{start();const k=JSON.parse(sessionStorage.getItem('desk-scroll')||'null');if(k&&k.h===location.hash){sessionStorage.removeItem('desk-scroll');requestAnimationFrame(()=>scrollTo(0,k.y))}}catch(e){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">The page could not start. Please reload.</p>');console.error(e);return}
- // every minute: load newer prices automatically (no button needed) and re-check how old the current ones are
- if(LIVE)setInterval(async()=>{const J=await getJSON('data/desk.json?t='+Date.now());
-  const typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-  const busyAsk=location.hash==='#ask'&&document.querySelector('#chat .msg');
-  if(J&&J.updated&&J.updated!==LIVE.updated){
-   if(!typing&&!busyAsk){try{sessionStorage.setItem('desk-scroll',JSON.stringify({h:location.hash,y:scrollY,t:J.updated}))}catch(e){}location.reload();return}
-   const nb=$('newData');nb.hidden=false;nb.innerHTML=`New prices are in (updated ${esc(E.hhmm(J.updated))}). <button type="button" class="pri" onclick="location.reload()">Refresh now</button>`;return}
-  const E2=makeEngine({R:DESK_RESEARCH,live:LIVE,signals:SIGS,now:nowDate()}),st=E2.status(),ab=$('ageBanner');
-  if(st.length){ab.hidden=false;ab.innerHTML=st.map(s=>esc(s.text)).join('<br>')}else ab.hidden=true},60000);
+ const q=()=>'?t='+Date.now();
+ const load=ms=>Promise.all([getJSON('data/desk.json'+q(),ms),getJSON('data/signals.json'+q(),ms)]);
+ const saveLast=()=>{try{localStorage.setItem('desk-last',JSON.stringify({at:new Date().toISOString(),live:LIVE,sig:SIGS}))}catch(e){}};
+ const readLast=()=>{try{return JSON.parse(localStorage.getItem('desk-last')||'null')}catch(e){return null}};
+ const note=t=>{const nb=$('netNote');if(!nb)return;nb.hidden=!t;nb.textContent=t||''};
+ // be patient on slow connections (up to 30 s); if it still fails, show the last prices saved on this device and keep retrying
+ let [L,Sg]=await load(30000),fromCache=false;
+ if(!L){const last=readLast();if(last&&last.live){L=last.live;Sg=Sg||last.sig;fromCache=true}}
+ LIVE=L;SIGS=Sg;
+ try{start()}catch(e){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">The page could not start. Please reload.</p>');console.error(e);return}
+ if(LIVE&&!fromCache)saveLast();
+ if(fromCache)note(`Slow or no connection: showing the prices saved on this device (updated ${E.whenMYT(LIVE.updated)}). Retrying every minute.`);
+ else if(!LIVE)note('Live prices did not load (slow or no connection). Showing the research snapshot; retrying every minute.');
+ // every minute: check a tiny "last updated" file; download the big data file only when it has changed
+ let lastFull=Date.now();
+ setInterval(async()=>{
+  const st=await getJSON('data/stamp.json'+q(),15000);
+  const changed=st?(!LIVE||st.updated!==LIVE.updated||st.lastAttempt!==LIVE.lastAttempt):(!LIVE||fromCache||Date.now()-lastFull>5*60000);
+  if(changed){const [L2,S2]=await load(30000);
+   if(L2){LIVE=L2;if(S2)SIGS=S2;fromCache=false;lastFull=Date.now();saveLast();note('');window.__deskRefresh();return}}
+  // nothing new: still re-check how old the prices are (a market may have closed)
+  window.__deskRefresh()},60000);
 })();
 })();

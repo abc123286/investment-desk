@@ -195,7 +195,12 @@ const CAL=[['2026-12-01','Coca-Cola ex-dividend','US'],['2026-12-02','NVIDIA ex-
 const HOL={
  US:{closed:['2026-11-26','2026-12-25','2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24'],
      early:['2026-11-27','2026-12-24','2027-11-26']},
- MY:{closed:['2026-12-25','2027-01-01','2027-08-31','2027-09-16'],complete:'2026-12-31'}};
+ MY:{closed:['2026-12-25','2027-01-01','2027-02-01','2027-02-08','2027-02-24','2027-03-10','2027-03-11','2027-05-17','2027-06-07','2027-06-08','2027-08-16','2027-08-31','2027-09-16'],
+     // 2027 from the federal holiday schedule (Prime Minister's Department, Aug 2026) plus Kuala Lumpur holidays Bursa follows.
+     // Tentative until Bursa confirms: 8 Feb (Chinese New Year falls on a weekend), 24 Feb (Nuzul Al-Quran), 10–11 Mar (Hari Raya Puasa),
+     // 17 May (Hari Raya Haji), 8 Jun (Awal Muharram falls on Sunday 6 Jun) and 16 Aug (Prophet's Birthday falls on Sunday 15 Aug).
+     // Not yet listed: Thaipusam, Wesak and Deepavali 2027 — add them when Bursa publishes its calendar.
+     complete:'2026-12-31'}};
 
 return {BUILT,IDX,RIN,CH,N,FLAGS,H,S,STRAT,COMP,NOTE,CAL,HOL};
 })();

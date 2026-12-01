@@ -109,6 +109,8 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:
 @media(max-width:640px){.compact .hm{display:none}.compact .sh{display:inline}.compact td,.compact th{padding:8px 4px}.compact .scw{min-width:0}.compact .sc .bar{display:none}.compact .sc b{width:auto}.compact .cls{white-space:normal;display:inline-block;line-height:1.2}}
 tfoot td{border-top:2px solid var(--ink)}
 .findbar{background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0}.findbar .wrap{padding-inline:16px}.find{display:flex}.find input{flex:1;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:inherit;font:inherit;font-size:15px}
+.fold>summary{cursor:pointer;list-style:none}.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:" ▾";color:var(--mute)}.fold:not([open])>summary::after{content:" ▸"}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s ease}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 
@@ -125,6 +127,7 @@ tfoot td{border-top:2px solid var(--ink)}
 <h1 id="headline">Loading market data…</h1>
 <p class="sm" id="subhead"></p>
 <div class="asof" id="asof"></div>
+<div id="netNote" class="warnbox" hidden></div>
 <div class="regrow" id="regchips"></div>
 <div id="regExplain" class="regx" hidden tabindex="-1"></div>
 <div class="kpis" id="kpis"></div>
@@ -140,10 +143,10 @@ tfoot td{border-top:2px solid var(--ink)}
 <details class="data"><summary>Show chart data as a table</summary><div class="scroll" style="max-width:calc(100vw - 32px)"><table id="chartTable" class="sm"></table></div></details>
 </div>
 <aside class="panel" id="moodPanel">
-<h3>Market mood: the full details</h3>
+<details class="fold" open><summary><h3 style="display:inline">Market mood: the full details</h3></summary>
 <div id="regime"></div>
 <div id="crossWrap" hidden><h3 style="margin-top:16px">Cross-market read</h3>
-<ul class="ev sm" id="cross"></ul></div>
+<ul class="ev sm" id="cross"></ul></div></details>
 </aside>
 </div></div>
 <div class="band" style="padding-top:0"><div class="wrap grid2">
@@ -152,7 +155,7 @@ tfoot td{border-top:2px solid var(--ink)}
 <div class="scroll"><table class="stack" id="topTable"></table></div>
 <p class="sm" id="topNote"></p></div>
 <div><h2>Critical alerts</h2><div class="news" id="alerts"></div>
-<h3 style="margin-top:18px">Coming up</h3><div class="scroll"><table class="stack" id="cal"></table></div></div>
+<details class="fold" open style="margin-top:18px"><summary><h3 style="display:inline">Coming up</h3></summary><div class="scroll"><table class="stack" id="cal"></table></div></details></div>
 </div></div>
 </section>
 
@@ -180,8 +183,8 @@ tfoot td{border-top:2px solid var(--ink)}
 
 <!-- SCREENER -->
 <section id="v-screener" class="view"><div class="band"><div class="wrap">
-<h2>AI stock screener</h2>
-<p class="mute">Every stock is scored 0–100 by the same formulas (engine.js); the strategy only changes the weights. Tap a row for the full file, or ☆ to add it to your watchlist. ° = not researched yet.</p>
+<h2>Stock screener</h2>
+<p class="mute">Every stock is scored 0–100 by the same fixed formulas (engine.js), not by an AI; the strategy only changes the weights. Tap a row for the full file, or ☆ to add it to your watchlist. ° = not researched yet.</p>
 <div class="filters">
 <label class="grow">Search<input id="fQ" type="search" placeholder="Ticker, name or Bursa code, e.g. GCB" autocomplete="off"></label>
 <label>Strategy<select id="fStrat" class="stratSel"></select></label>
@@ -210,12 +213,14 @@ tfoot td{border-top:2px solid var(--ink)}
 <h3 style="margin-top:22px">Portfolio</h3>
 <div class="scroll"><table id="portTable"></table></div>
 <form id="portForm" class="filters" style="margin-top:12px">
-<label>Stock<select id="pT"></select></label>
+<label class="grow">Stock<input id="pT" list="pTList" placeholder="Type a name or code, e.g. GCB or 5102" autocomplete="off"><datalist id="pTList"></datalist></label>
 <label>Shares<input id="pQ" type="number" inputmode="decimal" min="0" step="1"></label>
 <label><span id="pCl">Average price paid</span><input id="pC" type="number" inputmode="decimal" min="0" step="0.001"></label>
-<button class="pri" type="submit">Add holding</button>
+<label id="pFxL" hidden>USD/MYR when you bought<input id="pFx" type="number" inputmode="decimal" min="0" step="0.0001"></label>
+<button class="pri" type="submit" id="pSubmit">Add holding</button> <button type="button" id="pCancel" hidden>Cancel</button>
 </form>
 <p class="sm mute" id="pMsg" aria-live="polite"></p>
+<p class="sm"><button type="button" id="pExport">Save a backup</button> <label class="filebtn">Restore from a backup<input type="file" id="pImport" accept="application/json,.json"></label> <span class="mute">The backup file holds your holdings and watchlist; keep it somewhere safe.</span></p>
 </div></div></section>
 
 <!-- SIGNAL RECORD -->
@@ -236,9 +241,10 @@ tfoot td{border-top:2px solid var(--ink)}
 <label>Market<select id="nMkt"><option value="ALL">All</option><option value="US">US</option><option value="MY">Malaysia</option></select></label>
 <label>Impact<select id="nImp"><option value="ALL">All</option><option value="NEG">Negative only</option><option value="POS">Positive only</option><option value="BIG">Big moves (|score| ≥ 40)</option></select></label>
 </div>
-<details class="autonews" open><summary><b>Latest headlines</b> <span class="mute sm">— collected from Yahoo Finance with every price update for the ~70 core stocks. Shown for reading; they do not change scores until Claude’s news check judges them.</span></summary><ul class="ev sm" id="autoNews"></ul></details>
+<details class="autonews" open><summary><b>Latest headlines</b> <span class="mute sm">— collected from Yahoo Finance with every price update for the ~70 core stocks. Shown for reading; they do not change scores until Claude’s news check judges them.</span></summary><ul class="ev sm" id="autoNews"></ul><p><button type="button" id="hMore" class="sm" hidden>Show more headlines</button></p></details>
 <h3 style="margin-top:16px">Judged events <span class="mute sm">(scored by Claude’s news checks; these feed the News score)</span></h3>
 <div class="news" id="newsList"></div>
+<p><button type="button" id="nMore" hidden>Show 10 more events</button></p>
 </div></div></section>
 
 <!-- ASK -->
@@ -278,6 +284,7 @@ tfoot td{border-top:2px solid var(--ink)}
 <li><b>News</b>: sum of (event score × relevance × recency), recency halving every 14 days, capped at ±100, mapped to 0–100.</li>
 </ul>
 <p><b>Missing inputs count as 0.</b> So a missing forward P/E or target can only lower a score, never raise it. If 30% or more of a strategy's weight is missing, the stock shows <b>Incomplete data</b> instead of a label.</p>
+<p><b>Basic score.</b> Most whole-market stocks have no analyst covering them, so they can't have an analyst-upside input. For those, that input is left out and its weight spread over the others; when there is no forward P/E either, valuation uses the trailing P/E. These stocks are marked “basic score”, capped at Hold and carry lower confidence. Any other missing input still counts as 0.</p>
 <h3>Labels</h3>
 <p>70+ Strong Buy Candidate (needs confidence 75+), 62+ Buy Candidate, 55+ Accumulate, 47+ Hold, 40+ Watchlist, 33+ Reduce, below 33 Avoid. These bands are judgement and <b>not backtested</b> (see Signal record).</p>
 <p>Caps: <b>Hold</b> at most for stocks nobody has researched yet. <b>Watchlist</b> at most when the price misses more than 3 closes, confidence is below 60, a recent event scores −60 or worse for the stock, an event risk is open, the locked stop has been hit, or within 10 trading days of a stop-out. Event risks stay open until a person marks them resolved; they never expire on their own.</p>
@@ -285,11 +292,12 @@ tfoot td{border-top:2px solid var(--ink)}
 <p>Separate from attractiveness. Starts at 100: −15 for a partial-day price (fetched before a close that has now passed); −8 per newer close that's missing; −10 for a single price source; −10 if valuation inputs are over 30 days old or their date is unknown (Yahoo); −10 if two sources disagree by over 25% on forward P/E (the less flattering one is used); −15 for no forward P/E; −15 if analyst upside is left out; −15 if not researched; −5 each for fewer than 10 analysts, unknown dividend, proxy momentum, unreliable growth, or a price outside the 52-week range on file; −10 for US stocks under Growth &amp; momentum while the US mood is high-volatility.</p>
 <h3>Trade plan and locked signals</h3>
 <p>Stop distance = 1.5 × daily volatility × √10 (about a 10-day move), kept between 5% and 15%; without price history, 20% of 52-week range ÷ price, kept between 6% and 15%. Entry zone = price down to price × (1 − stop distance ÷ 3). Stop = entry midpoint × (1 − stop distance). Prices snap to Bursa tick sizes (0.5 sen under RM1, 1 sen to RM9.99, 2 sen to RM99.98, 10 sen above) or US cents. Below 1.5 : 1 reward/risk the plan is marked not worth taking. Position size = (account × risk %) ÷ (entry − stop), in 100-share lots for Bursa.</p>
+<p>Signals are checked against every daily close since they were issued, not just the latest price, and results are measured from the price when the signal was issued. Share splits adjust the locked prices; a move of more than 40% with no split on record puts the signal on hold instead of closing it. A signal is withdrawn only when its label is Watchlist or lower on two updates in a row, never because some data is temporarily missing.</p>
 <p>While no signal is open, the plan is <b>indicative</b> and recalculated each update. Once a signal is issued (Balanced label Accumulate or better, plan worth taking), its entry, stop and target are <b>locked</b> and never follow the price. See <a href="#track">Signal record</a>.</p>
 <h3>Where the data comes from</h3>
-<p>Every 15 minutes in each market's trading hours, a GitHub job fetches prices, 52-week ranges, P/E, targets and 30 days of closes from Yahoo Finance (about 15 minutes delayed) with the open-source yfinance tool, then locks or closes signals. Exchange holidays and US half-days are built in. If fewer than half the stocks of a market update, the job is marked failed, older prices are kept and labelled, and a banner says so. Researched valuation figures are kept while under 30 days old, otherwise Yahoo's are used. Company codes are checked against Yahoo's company name. US live charts come from TradingView, which has no Bursa data in its free widgets.</p>
+<p>During trading hours — every 5 minutes for Bursa and every 15 minutes for the US — a GitHub job fetches prices, 52-week ranges, P/E, targets and 30 days of closes from Yahoo Finance (about 15 minutes delayed) with the open-source yfinance tool, then locks or closes signals. Exchange holidays and US half-days are built in. If fewer than half the stocks of a market update, the job is marked failed, older prices are kept and labelled, and a banner says so. Researched valuation figures are kept while under 30 days old, otherwise Yahoo's are used. Company codes are checked against Yahoo's company name. US live charts come from TradingView, which has no Bursa data in its free widgets.</p>
 <h3>Which stocks are covered</h3>
-<p>Every ordinary share on Bursa Malaysia (Main, ACE and LEAP markets; not warrants or ETFs), and US companies worth $2 billion or more on NASDAQ, NYSE and NYSE American — together a few thousand stocks, from Yahoo Finance's market screener. About 70 of them (the "core" list) also get 30 days of price history, analyst targets and analyst counts; the rest get price, day change, P/E, forward P/E, dividend, 52-week range, market cap and the analyst rating. Without a target, a stock's analyst-upside input counts as 0, so whole-market stocks score lower and with lower confidence than core stocks, and none of them can rank above Hold until researched.</p>
+<p>Every ordinary share on Bursa Malaysia (Main, ACE and LEAP markets; not warrants or ETFs), and US companies worth $2 billion or more on NASDAQ, NYSE and NYSE American — together a few thousand stocks, from Yahoo Finance's market screener. About 70 of them (the "core" list) also get 30 days of price history, analyst targets and analyst counts; the rest get price, day change, P/E, forward P/E, dividend, 52-week range and market cap, and — collected a few dozen stocks per update, biggest first, refreshed weekly — the analyst target, number of analysts and consensus rating where analysts cover the stock. Stocks no analyst covers get a <b>basic score</b> (see Sub-scores). None of the whole-market stocks can rank above Hold until researched, and no signal is ever issued for them.</p>
 <h3>Not included</h3>
 <p>MACD, moving averages, volume indicators, candlestick patterns, ROE/margins, DCF valuations and a historical backtest.</p>
 </div>
@@ -310,8 +318,9 @@ tfoot td{border-top:2px solid var(--ink)}
 
 <footer><div class="wrap"><b>Not financial advice.</b> This is a research aid. Labels such as "Buy Candidate", entry zones and stops are formula outputs, not recommendations or instructions to trade. Prices are delayed about 15 minutes in trading hours, otherwise the last close; each price says which. Check the latest price and the company's filings before acting. If you share this page publicly, check the Securities Commission Malaysia's rules on investment advice first.</div></footer>
 
-<script src="research.js?v=202611300326"></script>
-<script src="engine.js?v=202611300326"></script>
-<script src="app.js?v=202611300326"></script>
+<script>if(innerWidth<700)document.addEventListener("DOMContentLoaded",()=>document.querySelectorAll("details.fold,details.autonews").forEach(d=>d.removeAttribute("open")))</script>
+<script src="research.js?v=202612011612"></script>
+<script src="engine.js?v=202612011612"></script>
+<script src="app.js?v=202612011612"></script>
 </body>
 </html>

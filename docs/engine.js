@@ -64,15 +64,18 @@ if(live&&Array.isArray(live.stocks)){
   if(pos(r.lo)&&pos(r.hi)&&r.hi>=r.lo){x.lo=Math.min(r.lo,r.p);x.hi=Math.max(r.hi,r.p);x.rangeSrc='Yahoo'}
   if(ok(r.mc)){x.mc=fmtMc(r.mc,x.cur);x.mcNum=r.mc}
   x.hl=Array.isArray(r.hl)?r.hl.filter(h=>h&&h.h&&/^https?:/.test(h.u||'')):[];
-  if(Array.isArray(r.hist)&&r.hist.length>=2)H[r.t]=r.hist.map(v=>ok(v)?v:null);
+  if(Array.isArray(r.hist)&&r.hist.length>=2){H[r.t]=r.hist.map(v=>ok(v)?v:null);x.histDates=Array.isArray(r.histDates)&&r.histDates.length===r.hist.length?r.histDates:null}
+  x.splits=Array.isArray(r.splits)?r.splits:[];
   if(!x.mc)x.mc='n/a'}
  // whole market (Yahoo screener): price, day change, P/E, forward P/E, dividend, 52-week range, rating — no history or target
  if(Array.isArray(live.uni)){const ua=live.uniAsOf||{},have=new Set(S.map(x=>x.y).filter(Boolean)),tks=new Set(S.map(x=>x.t));
-  for(const r of live.uni){if(!r||!pos(r.p)||!r.t||!r.d||!r.y||have.has(r.y)||tks.has(r.t))continue;have.add(r.y);tks.add(r.t);
-   const m=r.m,asOf=new Date(ua[m]||live.updated);
+  for(const r0 of live.uni){if(!r0||!pos(r0.p)||!r0.t||!r0.d||!r0.y||have.has(r0.y))continue;const r={...r0};
+   if(tks.has(r.t)){let t2=r.t+(r.m==='MY'?'.MY':'.US'),k=2;while(tks.has(t2))t2=r.t+(r.m==='MY'?'.MY':'.US')+(k++);r.t=t2}
+   have.add(r.y);tks.add(r.t);
+   const m=r.m,asOf=new Date(r.a||ua[m]||live.updated);
    S.push({t:r.t,y:r.y,n:r.n||r.t,m,sec:r.sec||'Other',cur:m==='MY'?'MYR':'USD',ex:m==='MY'?'Bursa':(r.ex||''),tv:m==='US'&&r.ex?r.ex+':'+r.y.replace('-','.'):null,
     cat:[],rk:[],researched:false,uni:true,live:true,s2:false,p:r.p,ch:num(r.ch),d:r.d,asOf,intraday:asOf<closeTs(r.d,m),stale:!!r.stale,
-    fd:null,pRef:r.p,pe:posn(r.pe),fpe:posn(r.fpe),tgt:null,na:null,an:r.an||null,dps:ok(r.dps)?r.dps:null,
+    fd:null,pRef:r.p,pe:posn(r.pe),fpe:posn(r.fpe),tgt:posn(r.tgt),na:pos(r.na)?r.na:null,an:r.an||null,dps:ok(r.dps)?r.dps:null,
     lo:pos(r.lo)?Math.min(r.lo,r.p):null,hi:pos(r.hi)?Math.max(r.hi,r.p):null,mc:fmtMc(r.mc,m==='MY'?'MYR':'USD'),mcNum:ok(r.mc)?r.mc:null,
     ps:'Yahoo Finance market screener (auto-update)',pu:yURL(r.y),fu:yURL(r.y),valSrc:'Yahoo',rangeSrc:'Yahoo',tgtSrc:'Yahoo'})}}
  const I=live.idx||{};
@@ -99,9 +102,13 @@ const SERIES=(live&&live.series)||{};
 // kind: intraday (market still open on that day), partial (fetched before a close that has now passed), close, stale
 function ageInfo(x){
  const c=closeTs(x.d,x.m),partial=!!x.intraday&&NOW>=c;
- const missed=closesSince(partial?c:x.asOf,addDays(x.d,partial?1:0),x.m)+0;
- let kind=x.intraday&&!partial?'intraday':partial?'partial':'close';if(missed>0&&kind!=='partial')kind='stale';
- return {kind,missed,partial,asOf:x.asOf}}
+ const missed=closesSince(partial?c:x.asOf,addDays(x.d,partial?1:0),x.m);
+ // sessions that closed after the price's own day: >0 with a fresh fetch means the stock simply hasn't traded since
+ const sinceTrade=closesSince(c,addDays(x.d,1),x.m);
+ let kind=x.intraday&&!partial?'intraday':partial?'partial':'close';
+ if(missed>0&&kind!=='partial')kind='stale';
+ else if(kind==='close'&&sinceTrade>0&&x.live&&!x.stale)kind='untraded';
+ return {kind,missed:kind==='untraded'?sinceTrade:missed,partial,asOf:x.asOf,sinceTrade}}
 
 /* ================= MARKET BREADTH (from the tracked stocks) ================= */
 function breadth(m){const day=lastClosedDay(m)&&marketOpen(m)?localDay(m):lastClosedDay(m);
@@ -188,10 +195,11 @@ function metrics(x){
  M.yld=ok(x.dps)&&x.dps>=0?x.dps/x.p:null;
  let lo=x.lo,hi=x.hi;M.outRange=false;if(pos(lo)&&pos(hi)&&hi>lo){if(x.p<lo){lo=x.p;M.outRange=true}if(x.p>hi){hi=x.p;M.outRange=true}}else{lo=hi=null}
  M.lo=lo;M.hi=hi;M.pos=lo!==null?clamp((x.p-lo)/(hi-lo)):null;M.range=lo!==null?(hi-lo)/x.p:null;
+ M.valProxy=!M.fpe&&!!M.pe&&!!x.uni&&!pos(x.tgt); // basic score only: valuation from trailing P/E when no forecast exists
  M.ind=indicators(x.t);
  M.mom=M.ind?clamp((M.ind.ret20+.2)/.4)*100:(M.pos!==null?M.pos*100:null);M.momProxy=!M.ind;
  M.sc={
-  val:M.fpe?clamp((1/M.fpe-.02)/.10)*100:null,
+  val:M.fpe?clamp((1/M.fpe-.02)/.10)*100:(x.uni&&!pos(x.tgt)&&M.pe?clamp((1/M.pe-.02)/.10)*100:null),
   up:M.up!==null?clamp(M.up/.4)*100:null,
   gr:M.g!==null&&!M.gBad?clamp((M.g+.05)/.40)*100:null,
   mom:M.mom,dip:M.mom===null?null:100-M.mom,
@@ -225,25 +233,30 @@ const money=(v,c,dp)=>{if(!ok(v))return 'n/a';const d=dp??(c==='MYR'?(v<1?3:2):2
 function planFor(x,M){if(M.up===null)return null;
  const sp=M.ind?clamp(1.5*M.ind.sdD*Math.sqrt(10),.05,.15):(M.range!==null?clamp(M.range*.2,.06,.15):.08);
  const eHi=snapNr(x.p,x.cur);let eLo=snapNr(x.p*(1-sp/3),x.cur);if(M.lo!==null&&eLo<M.lo)eLo=snapNr(M.lo,x.cur);if(eLo>eHi)eLo=eHi;
- const mid=(eLo+eHi)/2,stop=snapDn(mid*(1-sp),x.cur),tgt=snapDn(x.tgt,x.cur),rr=(tgt-mid)/(mid-stop);
+ const mid=(eLo+eHi)/2,stop=snapDn(mid*(1-sp),x.cur),tgt=snapDn(x.tgt,x.cur),rr=(tgt-eHi)/(eHi-stop); // measured from the price now (worst case in the zone)
  return {sp,eLo,eHi,mid,stop,tgt,rr,good:tgt>eHi&&rr>=1.5,basis:M.ind?'volatility':'range'}}
 function evaluate(x,sk,opt={}){
  const M=ALL[x.t];if(!M||M.bad)return {bad:true,why:M?M.bad:['missing']};
- const st=STRAT[sk];let sum=0,missW=0;const used={},skipped=[];
- for(const k in st.w){const v=M.sc[k];if(v===null||v===undefined||!isFinite(v)){skipped.push(COMP[k]);missW+=st.w[k];continue}used[k]=st.w[k];sum+=st.w[k]*v}
+ const st=STRAT[sk];let sum=0,missW=0,totW=0;const used={},skipped=[];
+ // BASIC SCORE: whole-market stocks with no analyst coverage can't have an "analyst upside" input at all, so that input is
+ // left out of the strategy and its weight spread over the others. Any OTHER missing input still counts as 0.
+ const basic=!!x.uni&&!pos(x.tgt);
+ for(const k in st.w){if(basic&&k==='up')continue;totW+=st.w[k];const v=M.sc[k];if(v===null||v===undefined||!isFinite(v)){skipped.push(COMP[k]);missW+=st.w[k];continue}used[k]=st.w[k];sum+=st.w[k]*v}
  // a missing input counts as 0 — so removing data can never raise a score
- const raw=sum,score=Math.round(raw);
+ const raw=sum/totW,score=Math.round(raw);missW=missW/totW;
  let conf=100;const why=[];const dock=(n,t)=>{conf-=n;why.push(`${t} (−${n})`)};
  const A=M.age;
  if(A.partial)dock(15,`price is from ${whenMYT(x.asOf)}, before the ${fmtD(x.d)} close`);
- if(A.missed>0)dock(Math.min(50,8*A.missed),`${A.missed} newer closing price${A.missed>1?'s':''} missing`);
+ if(A.kind==='untraded')dock(Math.min(30,5*A.missed),`no trades since ${fmtD(x.d)} (${A.missed} session${A.missed>1?'s':''})`);
+ else if(A.missed>0)dock(Math.min(50,8*A.missed),`${A.missed} newer closing price${A.missed>1?'s':''} missing`);
  if(x.stale&&!A.missed)dock(5,'the latest update failed for this stock');
  if(!x.s2)dock(10,x.live?'one price source (Yahoo)':'price has only one source');
  if(x.fd&&M.fage>30)dock(10,'valuation inputs over 30 days old');
  if(!x.fd&&(pos(x.pe)||pos(x.fpe)))dock(10,'valuation date unknown (Yahoo)');
  if(x.disagree)dock(10,`sources disagree on ${x.disagree.what}; the less flattering figure is used`);
- if(M.fpe===null)dock(15,'no forward P/E');
- if(M.up===null)dock(15,`analyst upside left out: ${M.upWhy}`);
+ if(M.fpe===null)dock(15,M.valProxy?'no forward P/E (valuation uses trailing P/E)':'no forward P/E');
+ if(basic)dock(15,'basic score: no analyst covers this stock, so analyst upside is left out');
+ else if(M.up===null)dock(15,`analyst upside left out: ${M.upWhy}`);
  else if(x.na<10)dock(5,'fewer than 10 analysts');
  if(!ok(x.dps))dock(5,'dividend unknown (counted as none)');
  if(!x.researched)dock(15,'not researched: no catalysts or risks reviewed');
@@ -258,42 +271,67 @@ function evaluate(x,sk,opt={}){
  if(cls==='Strong Buy Candidate'&&conf<75){cls='Buy Candidate';caps.push('Strong Buy needs confidence of 75+.')}
  const capTo=(lvl,why)=>{if(rank(cls)>lvl)cls=RANKL[lvl];caps.push(rank(cls)<lvl?why.replace(/^Capped at \w+/,'Also flagged'):why)};
  if(!x.researched)capTo(3,'Capped at Hold: not yet researched (no catalysts or risks reviewed).');
- if(A.missed>3)capTo(2,`Capped at Watchlist: the price misses ${A.missed} newer closes. Refresh first.`);
- if(conf<60)capTo(2,'Capped at Watchlist: data confidence is below 60.');
+ if(A.kind==='untraded'&&A.missed>3)capTo(2,`Capped at Watchlist: no trades for ${A.missed} sessions (since ${fmtD(x.d)}), so the price may not be reliable.`);
+ else if(A.missed>3)capTo(2,`Capped at Watchlist: the price misses ${A.missed} newer closes. Refresh first.`);
+ // basic-score stocks are already capped at Hold and clearly marked, so low confidence shows as a number instead of forcing Watchlist
+ if(conf<60&&!basic)capTo(2,'Capped at Watchlist: data confidence is below 60.');
  if(M.news.severe)capTo(2,`Capped at Watchlist: severe recent news (“${M.news.severe.h.slice(0,70)}…”).`);
  if(M.flag)capTo(2,`Capped at Watchlist: open event risk — ${M.flag.t} (open since ${fmtD(M.flag.d)}).`);
  // locked signal
  let sig=null,sigState=null;
- if(!opt.ignoreSig){sig=SIG.open.find(s=>s.t===x.t)||null;
+ if(!opt.ignoreSig){sig=SIG.open.find(s=>s.t===x.t)||null;if(sig)sig=splitAdj(sig,x);
   if(sig){if(x.p<=sig.stop){sigState='stop';capTo(2,`Capped at Watchlist: the price ${money(x.p,x.cur)} is at or below the stop ${money(sig.stop,x.cur)} locked on ${fmtD(sig.issued)}.`)}
    else if(x.p>=sig.target)sigState='target'}
   const co=coolOff(x.t);if(co)capTo(2,`Capped at Watchlist: stopped out on ${fmtD(co.since)}; no new signal for ${co.left} more trading day${co.left>1?'s':''}.`)}
  const plan=planFor(x,M);
- return {M,score,raw,conf,why,cls,cc:CC[cls],caps,plan,used,skipped,missW,h:st.h,sig,sigState}}
+ return {M,score,raw,conf,why,cls,cc:CC[cls],caps,plan,used,skipped,missW,basic,h:st.h,sig,sigState}}
 
 /* ================= SIGNAL STEP (run by the GitHub job after each price update) ================= */
+// Results are measured from the price when the signal was issued (what you'd actually have paid), not the zone midpoint.
+const sigBase=s=>s.priceAtIssue||s.mid;
+// Share splits after a signal was issued: divide its locked prices by the split ratio, so a 2-for-1 split isn't read as a −50% crash.
+function splitAdj(s,x){let f=1;const done=[];
+ for(const [d,r] of (x&&x.splits)||[]){if(d>s.issued&&!(s.splitsDone||[]).includes(d)&&ok(r)&&r>0){f*=r;done.push(d)}}
+ if(f===1)return s;const k=v=>ok(v)?+(v/f).toFixed(4):v;
+ return {...s,entryLo:k(s.entryLo),entryHi:k(s.entryHi),mid:k(s.mid),stop:k(s.stop),target:k(s.target),priceAtIssue:k(s.priceAtIssue),last:k(s.last),
+  splitsDone:[...(s.splitsDone||[]),...done],adjusted:`Adjusted for a share split (×${f}) on ${done.map(fmtD).join(', ')}.`}}
+// split factor between a past close and today (closes from Yahoo here are not split-adjusted)
+const splitsAfter=(x,d)=>((x&&x.splits)||[]).filter(([sd])=>sd>d).reduce((f,[,r])=>f*(ok(r)&&r>0?r:1),1);
 function stepSignals(){
  const out={v:1,updated:NOW.toISOString(),open:[],closed:SIG.closed.slice()};
  const fresh=x=>x&&x.live&&!x.stale&&!ALL[x.t].bad&&ALL[x.t].age.missed===0&&!ALL[x.t].age.partial;
- for(const s of SIG.open){const x=S.find(y=>y.t===s.t);
-  if(!fresh(x)||!(x.asOf>new Date(s.issuedAt))){out.open.push(s);continue}
-  const close=(outcome,note)=>out.closed.push({...s,outcome,note,closedOn:localDay(x.m),closedAt:x.asOf.toISOString(),closePrice:x.p,ret:+(x.p/s.mid-1).toFixed(4)});
-  if(x.p<=s.stop){close('stopped',`price ${x.p} at or below the stop ${s.stop}`);continue}
-  if(x.p>=s.target){close('target',`price ${x.p} reached the target ${s.target}`);continue}
+ for(const s0 of SIG.open){const x=S.find(y=>y.t===s0.t);
+  if(!fresh(x)||!(x.asOf>new Date(s0.issuedAt))){out.open.push(s0);continue}
+  const s=splitAdj(s0,x);
+  // a jump of more than 40% since the last check with no split on record: hold the signal instead of closing it on a possible data error
+  const prevP=s.last??s.priceAtIssue;
+  if(ok(prevP)&&Math.abs(x.p/prevP-1)>0.4&&!s.adjusted){out.open.push({...s,held:`Price moved ${((x.p/prevP-1)*100).toFixed(0)}% since the last check with no split on record; on hold until it is checked.`});continue}
+  // every daily close since the day after the signal, then the latest price — the first one to cross the stop or target decides
+  const path=[];
+  if(x.histDates&&H[x.t]){H[x.t].forEach((c,i)=>{const d=x.histDates[i];if(ok(c)&&d>s.issued&&d<x.d)path.push({d,p:+(c/splitsAfter(x,d)).toFixed(4),at:'close'})});path.sort((a,b)=>a.d.localeCompare(b.d))}
+  path.push({d:x.d,p:x.p,at:x.intraday?'latest':'close'});
+  const hit=path.find(q=>q.p<=s.stop||q.p>=s.target);
+  const close=(outcome,note,q)=>out.closed.push({...s,held:undefined,outcome,note,closedOn:q?q.d:localDay(x.m),closedAt:q&&q.at==='close'&&q.d!==x.d?closeTs(q.d,x.m).toISOString():x.asOf.toISOString(),closePrice:q?q.p:x.p,ret:+((q?q.p:x.p)/sigBase(s)-1).toFixed(4)});
+  if(hit){close(hit.p<=s.stop?'stopped':'target',`${hit.at==='close'?'closed':'traded'} at ${hit.p} on ${fmtD(hit.d)}, ${hit.p<=s.stop?'at or below the stop '+s.stop:'at or above the target '+s.target}`,hit);continue}
   const e=evaluate(x,s.strategy,{ignoreSig:true});
-  if(rank(e.cls)<=2){close('withdrawn',`label fell to ${e.cls}${e.caps[0]?': '+e.caps[0]:''}`);continue}
+  // a weak label must show up on two updates in a row, and a label hidden by missing data never closes a signal
+  let weak=0,gap=null;
+  if(e.cls==='Incomplete data')gap='Some inputs are missing right now; the signal stays open until the data returns.';
+  else if(rank(e.cls)<=2)weak=(s.weak||0)+1;
+  if(weak>=2){close('withdrawn',`label at ${e.cls} on two updates in a row${e.caps[0]?': '+e.caps[0]:''}`);continue}
   if(calDays(new Date(s.issuedAt),NOW)>s.horizonDays){close('expired',`no stop or target after ${s.horizonDays} days`);continue}
-  out.open.push({...s,last:x.p,lastAt:x.asOf.toISOString(),lastLabel:e.cls})}
+  out.open.push({...s,held:undefined,weak,dataGap:gap,last:x.p,lastAt:x.asOf.toISOString(),lastLabel:e.cls})}
  const SIG2=SIG;SIG2.open=out.open;SIG2.closed=out.closed; // so cool-off sees stops closed in this run
  for(const x of S){if(out.open.some(s=>s.t===x.t)||!fresh(x)||coolOff(x.t))continue;
   const e=evaluate(x,'bal');
   if(rank(e.cls)>=4&&e.plan&&e.plan.good){const P=e.plan;
-   out.open.push({id:`${x.t}-${localDay(x.m)}`,t:x.t,m:x.m,cur:x.cur,strategy:'bal',issued:localDay(x.m),issuedAt:x.asOf.toISOString(),priceAtIssue:x.p,label:e.cls,score:e.score,conf:e.conf,
-    entryLo:P.eLo,entryHi:P.eHi,mid:+P.mid.toFixed(4),stop:P.stop,target:P.tgt,rr:+P.rr.toFixed(2),horizonDays:365})}}
+   out.open.push({id:`${x.t}-${localDay(x.m)}`,t:x.t,y:x.y,m:x.m,cur:x.cur,strategy:'bal',issued:localDay(x.m),issuedAt:x.asOf.toISOString(),priceAtIssue:x.p,label:e.cls,score:e.score,conf:e.conf,
+    entryLo:P.eLo,entryHi:P.eHi,mid:+P.mid.toFixed(4),stop:P.stop,target:P.tgt,rr:+((P.tgt-x.p)/(x.p-P.stop)).toFixed(2),horizonDays:365})}}
  out.closed=out.closed.slice(-500);
+ out.open=out.open.map(s=>JSON.parse(JSON.stringify(s))); // drop undefined fields
  return out}
 function track(){const c=SIG.closed,by=o=>c.filter(s=>s.outcome===o);const rets=c.map(s=>s.ret).filter(ok);
- const openMtm=SIG.open.map(s=>{const x=S.find(y=>y.t===s.t);return {...s,now:x?x.p:null,ret:x?x.p/s.mid-1:null}});
+ const openMtm=SIG.open.map(s=>{const x=S.find(y=>y.t===s.t);const s2=x?splitAdj(s,x):s;return {...s2,now:x?x.p:null,ret:x?x.p/sigBase(s2)-1:null,rrNow:(s2.target-sigBase(s2))/(sigBase(s2)-s2.stop)}});
  return {closed:c,open:openMtm,n:c.length,target:by('target').length,stopped:by('stopped').length,withdrawn:by('withdrawn').length,expired:by('expired').length,
   avg:rets.length?rets.reduce((a,b)=>a+b,0)/rets.length:null,hit:c.length?by('target').length/c.length:null}}
 
@@ -306,6 +344,7 @@ function status(){const out=[];
   if(marketOpen(m)&&NOW-last>45*MIN)out.push({m,text:`${name} market is open, but its prices were last updated ${Math.round((NOW-last)/MIN)} minutes ago (${hhmm(last)}). The automatic update may have stopped.`});
   else if(lcT&&last<lcT&&NOW-lcT>45*MIN)out.push({m,text:`${name} prices miss the ${fmtD(lc)} close: last update ${whenMYT(last)}. Until it is fetched, the prices shown are older than that close.`});
   else if(exp&&exp-last>45*MIN&&!marketOpen(m)&&!(lcT&&last>=lcT))out.push({m,text:`${name} prices were last updated ${whenMYT(last)}.`})}
+ for(const [m,w] of Object.entries(live.uniWarn||{})){if(w&&w.kept)out.push({m,text:`The ${m==='MY'?'Bursa':'US'} whole-market list only partly updated at ${hhmm(w.at)}: ${w.kept} stocks still show their previous prices (marked “Old”).`})}
  if(live.lastAttempt&&live.attempted&&live.fresh){for(const m of live.lastAttemptMarkets||[]){const a=live.attempted[m],f=live.fresh[m];
   if(a&&f<a/2)out.push({m,text:`The last update attempt (${hhmm(live.lastAttempt)}) failed for ${a-f} of ${a} ${m==='MY'?'Bursa':'US'} stocks. Older prices are kept and marked.`})}}
  return out}
@@ -333,7 +372,7 @@ function aiPayload(sk,question='',extra=[]){const r=v=>ok(v)?+v.toFixed(2):null;
 const HEADLINES=S.flatMap(x=>(x.hl||[]).map(h=>({...h,t:x.t}))).sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
 return {HEADLINES,NOW,R,S,H,ALL,IDX,RIN,CH,N,FLAGS,STRAT,COMP,US,MY,REGX,headline,FX,BR,
  NOTE:R.NOTE?{...R.NOTE,fresh:calDays(noon(R.NOTE.d),NOW)<=3}:null,CAL:R.CAL||[],
- evaluate,metrics,newsFor,indicators,ageInfo,status,stepSignals,track,coolOff,aiPayload,openFlag,
+ evaluate,metrics,newsFor,splitAdj,sigBase,indicators,ageInfo,status,stepSignals,track,coolOff,aiPayload,openFlag,
  closeTs,marketOpen,isTradingDay,localDay,lastClosedDay,sessions,expectedLatest,tradingDaysBetween,
  tick,snapDn,snapNr,money,fmtD,fmtDY,hhmm,whenMYT,fmtMc,RANKL,rank,CC,SIG,live,evAge};
 };
