@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-04T16:01:33.335Z",
+ "updated": "2026-12-04T16:16:19.378Z",
  "open": [
   {
    "id": "MAYBANK-2026-11-27",
@@ -48,7 +48,7 @@
    "horizonDays": 365,
    "last": 7.3,
    "lastAt": "2026-12-04T09:55:34.000Z",
-   "lastLabel": "Buy Candidate",
+   "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
   },
