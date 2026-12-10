@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-10T06:21:19.657Z",
+ "updated": "2026-12-10T06:26:06.303Z",
  "open": [
   {
    "id": "MAYBANK-2026-11-27",
@@ -22,7 +22,7 @@
    "rr": 3,
    "horizonDays": 365,
    "last": 10,
-   "lastAt": "2026-12-10T06:20:44.000Z",
+   "lastAt": "2026-12-10T06:25:29.000Z",
    "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
@@ -47,7 +47,7 @@
    "rr": 2.97,
    "horizonDays": 365,
    "last": 7.18,
-   "lastAt": "2026-12-10T06:20:44.000Z",
+   "lastAt": "2026-12-10T06:25:29.000Z",
    "lastLabel": "Buy Candidate",
    "weak": 0,
    "dataGap": null
@@ -72,10 +72,31 @@
    "rr": 5.87,
    "horizonDays": 365,
    "last": 12.56,
-   "lastAt": "2026-12-10T06:20:44.000Z",
+   "lastAt": "2026-12-10T06:25:29.000Z",
    "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
+  },
+  {
+   "id": "PBBANK-2026-12-10",
+   "t": "PBBANK",
+   "y": "1295.KL",
+   "m": "MY",
+   "cur": "MYR",
+   "strategy": "bal",
+   "issued": "2026-12-10",
+   "issuedAt": "2026-12-10T06:25:29.000Z",
+   "priceAtIssue": 4.51,
+   "label": "Accumulate",
+   "score": 59,
+   "conf": 80,
+   "entryLo": 4.43,
+   "entryHi": 4.51,
+   "mid": 4.47,
+   "stop": 4.24,
+   "target": 5.46,
+   "rr": 3.52,
+   "horizonDays": 365
   }
  ],
  "closed": []
