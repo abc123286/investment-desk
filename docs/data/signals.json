@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-29T04:11:14.390Z",
+ "updated": "2026-12-29T04:16:14.870Z",
  "open": [
   {
    "id": "CIMB-2026-11-27",
@@ -21,8 +21,8 @@
    "target": 8.31,
    "rr": 2.97,
    "horizonDays": 365,
-   "last": 7.53,
-   "lastAt": "2026-12-29T04:10:37.000Z",
+   "last": 7.52,
+   "lastAt": "2026-12-29T04:15:36.000Z",
    "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
@@ -47,7 +47,7 @@
    "rr": 5.87,
    "horizonDays": 365,
    "last": 12.5,
-   "lastAt": "2026-12-29T04:10:37.000Z",
+   "lastAt": "2026-12-29T04:15:36.000Z",
    "lastLabel": "Accumulate",
    "weak": 0,
    "dataGap": null
@@ -75,7 +75,7 @@
    "weak": 0,
    "dataGap": null,
    "last": 4.59,
-   "lastAt": "2026-12-29T04:10:37.000Z",
+   "lastAt": "2026-12-29T04:15:36.000Z",
    "lastLabel": "Accumulate"
   },
   {
@@ -100,8 +100,8 @@
    "horizonDays": 365,
    "weak": 0,
    "dataGap": null,
-   "last": 4.26,
-   "lastAt": "2026-12-29T04:10:37.000Z",
+   "last": 4.28,
+   "lastAt": "2026-12-29T04:15:36.000Z",
    "lastLabel": "Hold"
   }
  ],
