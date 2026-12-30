@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-30T14:16:56.379Z",
+ "updated": "2026-12-30T14:31:38.951Z",
  "open": [
   {
    "id": "CIMB-2026-11-27",
@@ -103,6 +103,27 @@
    "last": 4.34,
    "lastAt": "2026-12-30T09:55:34.000Z",
    "lastLabel": "Hold"
+  },
+  {
+   "id": "MSFT-2026-12-30",
+   "t": "MSFT",
+   "y": "MSFT",
+   "m": "US",
+   "cur": "USD",
+   "strategy": "bal",
+   "issued": "2026-12-30",
+   "issuedAt": "2026-12-30T14:30:40.000Z",
+   "priceAtIssue": 460.63,
+   "label": "Accumulate",
+   "score": 55,
+   "conf": 80,
+   "entryLo": 443.59,
+   "entryHi": 460.63,
+   "mid": 452.11,
+   "stop": 401.94,
+   "target": 635.32,
+   "rr": 2.98,
+   "horizonDays": 365
   }
  ],
  "closed": [
