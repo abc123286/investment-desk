@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-31T14:31:28.983Z",
+ "updated": "2026-12-31T14:46:17.080Z",
  "open": [
   {
    "id": "CIMB-2026-11-27",
@@ -126,9 +126,9 @@
    "horizonDays": 365,
    "weak": 0,
    "dataGap": null,
-   "last": 462.11,
-   "lastAt": "2026-12-31T14:30:41.000Z",
-   "lastLabel": "Hold"
+   "last": 458.67,
+   "lastAt": "2026-12-31T14:45:32.000Z",
+   "lastLabel": "Accumulate"
   }
  ],
  "closed": [
