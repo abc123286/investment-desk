@@ -43,7 +43,8 @@ jobs:
         run: |
           case "$DESK_MARKET" in AUTO|ALL|US|MY) ;; *) echo "Bad market value"; exit 2;; esac
           git pull -q --ff-only origin main || true   # start from the newest saved data (runs queue one after another)
-          python scripts/update.py
+          # Yahoo sometimes rejects a session ("Invalid Crumb"); a second try starts a new session
+          python scripts/update.py || { echo "Yahoo refused - retrying once in 30s with a new session"; sleep 30; python scripts/update.py; }
       - name: Lock signals
         if: success()
         run: node scripts/signals.mjs
@@ -57,5 +58,9 @@ jobs:
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Data update $(date -u +'%Y-%m-%d %H:%M UTC')"
           # if another run saved in between, keep this run's freshly built data files
-          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; git rebase --abort 2>/dev/null; sleep 5; done
+          # (inside "if" so a failed push retries instead of stopping the step straight away)
+          for i in 1 2 3; do
+            if git pull --rebase -X theirs origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep 10
+          done
           exit 1
